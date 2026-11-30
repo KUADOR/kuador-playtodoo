@@ -1,0 +1,1317 @@
+openapi: 3.1.0
+info:
+  title: Playtodoo Public Complexes API
+  version: 1.0.0
+  summary: Search of nearby complexes, public detail with courts and free slots, and the public profile of a complex.
+  description: |
+    Contract of the **Complexes and courts** and **Public catalog** modules of the `api`
+    (epic PLATODO-97; ADR-002, ADR-007, ADR-008 in `docs/adr/ADR-008-catalogo-global-de-complejos.md`).
+    The city and zone catalog lives in `locations.openapi.yaml`.
+
+    **Two host contexts.** Every operation declares the host it is served on:
+
+    | Host | Context | Operations |
+    |---|---|---|
+    | `api.playtodoo.com/api/v1` | **Global**: no tenant is resolved | Search of nearby complexes and complexes of a zone (`movil`) |
+    | `{subdomain}.playtodoo.com/api/v1` | **Tenant**: the complex is resolved from the subdomain | Public detail, photos, court availability (`movil`), public profile (`app`) |
+
+    **Search reads only the global catalog (ADR-008).** `GET /public/complexes/nearby` and
+    `GET /public/complexes/by-zone` read the global schema only (`complex_catalog`, `location_city`,
+    `location_zone`), never a tenant schema. Only **visible** complexes are listed: the tenant is
+    `ACTIVE` and the public profile is complete (name, address, point, zone and at least one photo).
+    The catalog is updated after the commit of each profile change, so a change may take a moment to
+    show up in the search (eventual consistency). The player location is used for the query only and
+    is never stored nor logged.
+
+    **Tenant resolution.** Tenant-host operations answer `404 TENANT_NOT_FOUND` and
+    `403 TENANT_UNAVAILABLE` before any handler runs, exactly as described in `tenancy.openapi.yaml`.
+    The public detail and the availability never read another complex: a court of complex B
+    requested on the host of complex A answers `404 COURT_NOT_FOUND`.
+
+    **Money and time.** Prices are integer **cents of USD per hour** (`2500` is USD 25.00). Slots
+    last 60 minutes by default and are expressed as instants with offset in the time zone of the
+    complex (`America/Guayaquil` by default).
+
+    **Errors.** Every error uses Problem Details (RFC 9457) with a stable machine-readable `code`.
+    Clients map `code` to the Spanish user-facing text listed in `ProblemCode`; `title` and `detail`
+    are for developers and logs and never contain personal data.
+  contact:
+    name: Kuador
+servers:
+  - url: https://api.playtodoo.com/api/v1
+    description: Global context (no tenant).
+tags:
+  - name: Search
+    description: Nearby complexes and complexes of a zone, from the global catalog. Global host, public.
+  - name: Public complex
+    description: Public detail, photos and free slots of the complex resolved from the subdomain. Tenant host, public.
+  - name: Public profile
+    description: The owner edits the public data, location and photos of the complex. Tenant host, staff token.
+security:
+  - bearerAuth: []
+paths:
+  /public/complexes/nearby:
+    get:
+      tags: [Search]
+      operationId: searchNearbyComplexes
+      summary: List visible complexes near a point, ordered by ascending distance.
+      description: |
+        Radius rule: the search runs at 10 km; when fewer than 10 visible complexes are found it
+        widens to 15 km (`radiusExpanded: true`). No complex farther than 15 km is ever returned.
+        Ties in distance are ordered by `subdomain`. Reads the global catalog only.
+      security: []
+      parameters:
+        - name: lat
+          in: query
+          required: true
+          description: Latitude of the player, in decimal degrees.
+          schema:
+            type: number
+            format: double
+            minimum: -90
+            maximum: 90
+          example: -0.1807
+        - name: lon
+          in: query
+          required: true
+          description: Longitude of the player, in decimal degrees.
+          schema:
+            type: number
+            format: double
+            minimum: -180
+            maximum: 180
+          example: -78.4678
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: A page of nearby complexes, possibly empty.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NearbyComplexesPage'
+              examples:
+                withinTenKm:
+                  summary: Enough complexes within 10 km
+                  value:
+                    radiusKm: 10
+                    radiusExpanded: false
+                    page: 0
+                    size: 20
+                    total: 2
+                    complexes:
+                      - subdomain: canchas-el-sol
+                        name: Canchas El Sol
+                        address: Av. Amazonas N34-120 y Av. Atahualpa
+                        cityName: Quito
+                        zoneName: Iñaquito
+                        distanceKm: 1.2
+                        minPricePerHourCents: 2500
+                        maxPricePerHourCents: 4000
+                        currency: USD
+                        coverPhotoUrl: https://canchas-el-sol.playtodoo.com/api/v1/public/complex/photos/3f2b8c1d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
+                      - subdomain: complejo-la-esquina
+                        name: Complejo La Esquina
+                        address: Calle Japón E5-30 y Av. Naciones Unidas
+                        cityName: Quito
+                        zoneName: Iñaquito
+                        distanceKm: 2.75
+                        minPricePerHourCents: 3000
+                        maxPricePerHourCents: 3000
+                        currency: USD
+                        coverPhotoUrl: https://complejo-la-esquina.playtodoo.com/api/v1/public/complex/photos/7a1b2c3d-4e5f-4a6b-9c8d-1e2f3a4b5c6d
+                expanded:
+                  summary: Fewer than 10 within 10 km, widened to 15 km
+                  value:
+                    radiusKm: 15
+                    radiusExpanded: true
+                    page: 0
+                    size: 20
+                    total: 1
+                    complexes:
+                      - subdomain: cancha-norte
+                        name: Cancha Norte
+                        address: Av. Galo Plaza Lasso N60-45
+                        cityName: Quito
+                        zoneName: Ponceano
+                        distanceKm: 12.4
+                        minPricePerHourCents: null
+                        maxPricePerHourCents: null
+                        currency: USD
+                        coverPhotoUrl: https://cancha-norte.playtodoo.com/api/v1/public/complex/photos/9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+                empty:
+                  summary: No visible complex within 15 km
+                  value:
+                    radiusKm: 15
+                    radiusExpanded: true
+                    page: 0
+                    size: 20
+                    total: 0
+                    complexes: []
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+  /public/complexes/by-zone:
+    get:
+      tags: [Search]
+      operationId: listComplexesByZone
+      summary: List the visible complexes of a zone, ordered by name.
+      description: |
+        Used after the player picks a zone suggestion (`locations.openapi.yaml`). Reads the global
+        catalog only. A zone that does not exist or is inactive answers `404 ZONE_NOT_FOUND`.
+      security: []
+      parameters:
+        - name: zoneId
+          in: query
+          required: true
+          description: Zone picked from the suggestions.
+          schema:
+            type: string
+            format: uuid
+          example: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: A page of the complexes of the zone, possibly empty.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ZoneComplexesPage'
+              examples:
+                inaquito:
+                  value:
+                    page: 0
+                    size: 20
+                    total: 1
+                    complexes:
+                      - subdomain: canchas-el-sol
+                        name: Canchas El Sol
+                        address: Av. Amazonas N34-120 y Av. Atahualpa
+                        cityName: Quito
+                        zoneName: Iñaquito
+                        minPricePerHourCents: 2500
+                        maxPricePerHourCents: 4000
+                        currency: USD
+                        coverPhotoUrl: https://canchas-el-sol.playtodoo.com/api/v1/public/complex/photos/3f2b8c1d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '404':
+          $ref: '#/components/responses/ZoneNotFound'
+  /public/complex:
+    servers:
+      - url: https://{subdomain}.playtodoo.com/api/v1
+        description: Tenant context. The complex is resolved from the subdomain.
+        variables:
+          subdomain:
+            default: example
+            description: Subdomain of the sports complex.
+    get:
+      tags: [Public complex]
+      operationId: getPublicComplex
+      summary: Get the public detail of the complex resolved from the subdomain.
+      description: |
+        Name, address, location, photos (ordered, cover first) and active courts with their price per
+        hour. Reads only the schema of the resolved complex. Location fields are null while the
+        profile is incomplete.
+      security: []
+      responses:
+        '200':
+          description: Public detail of the complex.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicComplex'
+              examples:
+                canchasElSol:
+                  value:
+                    name: Canchas El Sol
+                    address: Av. Amazonas N34-120 y Av. Atahualpa
+                    neighborhood: El Batán
+                    city:
+                      id: 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+                      name: Quito
+                    zone:
+                      id: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+                      name: Iñaquito
+                    latitude: -0.176500
+                    longitude: -78.480200
+                    timeZone: America/Guayaquil
+                    photos:
+                      - id: 3f2b8c1d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
+                        url: https://canchas-el-sol.playtodoo.com/api/v1/public/complex/photos/3f2b8c1d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
+                        cover: true
+                    courts:
+                      - id: 6d5c4b3a-2f1e-4d0c-9b8a-7f6e5d4c3b2a
+                        name: Cancha 1
+                        pricePerHourCents: 2500
+                        currency: USD
+                      - id: 8e7d6c5b-4a3f-4e2d-8c1b-0a9f8e7d6c5b
+                        name: Cancha 2 (sintética)
+                        pricePerHourCents: 4000
+                        currency: USD
+        '403':
+          $ref: '#/components/responses/TenantUnavailable'
+        '404':
+          $ref: '#/components/responses/TenantNotFound'
+  /public/complex/photos/{photoId}:
+    servers:
+      - url: https://{subdomain}.playtodoo.com/api/v1
+        description: Tenant context. The complex is resolved from the subdomain.
+        variables:
+          subdomain:
+            default: example
+            description: Subdomain of the sports complex.
+    get:
+      tags: [Public complex]
+      operationId: getPublicComplexPhoto
+      summary: Get a photo of the complex resolved from the subdomain.
+      description: |
+        Serves the image bytes with the content type detected from its signature. The disk path is
+        never exposed. A photo of another complex answers `404 PHOTO_NOT_FOUND`.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/PhotoId'
+      responses:
+        '200':
+          description: The image.
+          headers:
+            Cache-Control:
+              description: Photos are immutable by id.
+              schema:
+                type: string
+                example: public, max-age=86400
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                contentMediaType: image/jpeg
+            image/png:
+              schema:
+                type: string
+                contentMediaType: image/png
+            image/webp:
+              schema:
+                type: string
+                contentMediaType: image/webp
+        '403':
+          $ref: '#/components/responses/TenantUnavailable'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+  /public/courts/{courtId}/availability:
+    servers:
+      - url: https://{subdomain}.playtodoo.com/api/v1
+        description: Tenant context. The complex is resolved from the subdomain.
+        variables:
+          subdomain:
+            default: example
+            description: Subdomain of the sports complex.
+    get:
+      tags: [Public complex]
+      operationId: getPublicCourtAvailability
+      summary: List the slots of a court on a date, free or occupied.
+      description: |
+        Slots of `slotMinutes` within the operating hours of the court on `date`, in the time zone of
+        the complex. A slot is `OCCUPIED` when a booking that is not cancelled (pending not expired
+        or confirmed) or a block overlaps it; otherwise `FREE`. Slots that already started are not
+        returned, so a past date answers an empty list. Read live from the schema of the resolved
+        complex (no cache). Who holds a slot is never disclosed. Does not require a session: the
+        authenticated occupancy of `bookings.openapi.yaml` does not change.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CourtId'
+        - name: date
+          in: query
+          required: true
+          description: Local date in the time zone of the complex.
+          schema:
+            type: string
+            format: date
+          example: '2026-12-04'
+      responses:
+        '200':
+          description: Slots of the court on the date, ordered by `start`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourtAvailability'
+              examples:
+                fridayEvening:
+                  value:
+                    courtId: 6d5c4b3a-2f1e-4d0c-9b8a-7f6e5d4c3b2a
+                    date: '2026-12-04'
+                    timeZone: America/Guayaquil
+                    slotMinutes: 60
+                    slots:
+                      - start: '2026-12-04T18:00:00-05:00'
+                        end: '2026-12-04T19:00:00-05:00'
+                        status: FREE
+                      - start: '2026-12-04T19:00:00-05:00'
+                        end: '2026-12-04T20:00:00-05:00'
+                        status: OCCUPIED
+                      - start: '2026-12-04T20:00:00-05:00'
+                        end: '2026-12-04T21:00:00-05:00'
+                        status: FREE
+                noSlots:
+                  summary: Closed day or a past date
+                  value:
+                    courtId: 6d5c4b3a-2f1e-4d0c-9b8a-7f6e5d4c3b2a
+                    date: '2026-12-01'
+                    timeZone: America/Guayaquil
+                    slotMinutes: 60
+                    slots: []
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '403':
+          $ref: '#/components/responses/TenantUnavailable'
+        '404':
+          $ref: '#/components/responses/CourtNotFound'
+  /public-profile:
+    servers:
+      - url: https://{subdomain}.playtodoo.com/api/v1
+        description: Tenant context. The complex is resolved from the subdomain.
+        variables:
+          subdomain:
+            default: example
+            description: Subdomain of the sports complex.
+    get:
+      tags: [Public profile]
+      operationId: getPublicProfile
+      summary: Get the public profile of the complex, with what is missing to appear in the search.
+      description: Staff with role `OWNER` or `ADMIN` of the resolved tenant. `STAFF` answers `403 FORBIDDEN`.
+      responses:
+        '200':
+          description: Current public profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicProfile'
+              examples:
+                incomplete:
+                  $ref: '#/components/examples/IncompleteProfile'
+                complete:
+                  $ref: '#/components/examples/CompleteProfile'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/TenantNotFound'
+    put:
+      tags: [Public profile]
+      operationId: updatePublicProfile
+      summary: Replace the public data and location of the complex.
+      description: |
+        Only staff with role `OWNER`. `cityId` and `zoneId` must be active entries of the location
+        catalog and the zone must belong to the city; otherwise `422 LOCATION_INVALID`. No reverse
+        geocoding is used: the point stores latitude and longitude only. After the commit the global
+        catalog is updated (event `PublicProfileChanged`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePublicProfileRequest'
+            examples:
+              canchasElSol:
+                value:
+                  name: Canchas El Sol
+                  address: Av. Amazonas N34-120 y Av. Atahualpa
+                  neighborhood: El Batán
+                  latitude: -0.176500
+                  longitude: -78.480200
+                  cityId: 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+                  zoneId: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+      responses:
+        '200':
+          description: Profile after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicProfile'
+              examples:
+                complete:
+                  $ref: '#/components/examples/CompleteProfile'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          description: '`VALIDATION_FAILED`: a field breaks its rule. `LOCATION_INVALID`: city or zone unknown, inactive or not related.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              examples:
+                locationInvalid:
+                  value:
+                    type: https://playtodoo.com/problems/location-invalid
+                    title: Invalid location
+                    status: 422
+                    detail: The zone does not belong to the city.
+                    code: LOCATION_INVALID
+                validationFailed:
+                  value:
+                    type: https://playtodoo.com/problems/validation-failed
+                    title: Validation failed
+                    status: 422
+                    detail: '`name` must not be blank.'
+                    code: VALIDATION_FAILED
+  /public-profile/photos:
+    servers:
+      - url: https://{subdomain}.playtodoo.com/api/v1
+        description: Tenant context. The complex is resolved from the subdomain.
+        variables:
+          subdomain:
+            default: example
+            description: Subdomain of the sports complex.
+    get:
+      tags: [Public profile]
+      operationId: listPublicProfilePhotos
+      summary: List the photos of the complex, in display order.
+      description: Staff with role `OWNER` or `ADMIN` of the resolved tenant.
+      responses:
+        '200':
+          description: Photos in display order; the cover is first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoList'
+              examples:
+                two:
+                  $ref: '#/components/examples/TwoPhotos'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/TenantNotFound'
+    post:
+      tags: [Public profile]
+      operationId: uploadPublicProfilePhoto
+      summary: Upload a photo; it is added last, or as the cover when it is the first one.
+      description: |
+        Only staff with role `OWNER`. JPG, PNG or WEBP, detected by the file signature (not by the
+        name or the declared type), up to 5 MB. A complex has from 1 to 5 photos: the sixth answers
+        `422 PHOTO_LIMIT_REACHED`. A rejected file is never stored.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  contentMediaType: application/octet-stream
+                  description: The image, up to 5 MB.
+      responses:
+        '201':
+          description: Stored photo.
+          headers:
+            Location:
+              description: URL of the public photo.
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Photo'
+              examples:
+                first:
+                  value:
+                    id: 3f2b8c1d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
+                    url: https://canchas-el-sol.playtodoo.com/api/v1/public/complex/photos/3f2b8c1d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
+                    cover: true
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PhotoTooLarge'
+        '422':
+          description: '`PHOTO_TYPE_NOT_ALLOWED`: not JPG, PNG or WEBP by its signature. `PHOTO_LIMIT_REACHED`: the complex already has 5 photos.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              examples:
+                typeNotAllowed:
+                  value:
+                    type: https://playtodoo.com/problems/photo-type-not-allowed
+                    title: Photo type not allowed
+                    status: 422
+                    code: PHOTO_TYPE_NOT_ALLOWED
+                limitReached:
+                  value:
+                    type: https://playtodoo.com/problems/photo-limit-reached
+                    title: Photo limit reached
+                    status: 422
+                    detail: A complex has at most 5 photos.
+                    code: PHOTO_LIMIT_REACHED
+  /public-profile/photos/{photoId}:
+    servers:
+      - url: https://{subdomain}.playtodoo.com/api/v1
+        description: Tenant context. The complex is resolved from the subdomain.
+        variables:
+          subdomain:
+            default: example
+            description: Subdomain of the sports complex.
+    delete:
+      tags: [Public profile]
+      operationId: deletePublicProfilePhoto
+      summary: Delete a photo; when it was the cover, the next one becomes the cover.
+      description: |
+        Only staff with role `OWNER`. The last photo cannot be deleted: `422 PHOTO_MINIMUM_REQUIRED`
+        (a complex has at least 1 photo once it uploaded one).
+      parameters:
+        - $ref: '#/components/parameters/PhotoId'
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '422':
+          description: '`PHOTO_MINIMUM_REQUIRED`: it is the only photo.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              examples:
+                minimumRequired:
+                  value:
+                    type: https://playtodoo.com/problems/photo-minimum-required
+                    title: At least one photo is required
+                    status: 422
+                    code: PHOTO_MINIMUM_REQUIRED
+  /public-profile/photos/order:
+    servers:
+      - url: https://{subdomain}.playtodoo.com/api/v1
+        description: Tenant context. The complex is resolved from the subdomain.
+        variables:
+          subdomain:
+            default: example
+            description: Subdomain of the sports complex.
+    put:
+      tags: [Public profile]
+      operationId: reorderPublicProfilePhotos
+      summary: Set the display order of the photos.
+      description: |
+        Only staff with role `OWNER`. `photoIds` must list every current photo exactly once;
+        otherwise `422 VALIDATION_FAILED`. The cover does not change.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReorderPhotosRequest'
+            examples:
+              swap:
+                value:
+                  photoIds:
+                    - 3f2b8c1d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
+                    - 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a
+      responses:
+        '200':
+          description: Photos in the new order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoList'
+              examples:
+                two:
+                  $ref: '#/components/examples/TwoPhotos'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /public-profile/photos/{photoId}/cover:
+    servers:
+      - url: https://{subdomain}.playtodoo.com/api/v1
+        description: Tenant context. The complex is resolved from the subdomain.
+        variables:
+          subdomain:
+            default: example
+            description: Subdomain of the sports complex.
+    put:
+      tags: [Public profile]
+      operationId: setPublicProfileCoverPhoto
+      summary: Make a photo the cover; it moves to the first position.
+      description: Only staff with role `OWNER`. Idempotent.
+      parameters:
+        - $ref: '#/components/parameters/PhotoId'
+      responses:
+        '200':
+          description: Photos after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoList'
+              examples:
+                two:
+                  $ref: '#/components/examples/TwoPhotos'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Staff access token of the resolved tenant (`tenancy.openapi.yaml`).
+  parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      description: Zero-based page number.
+      schema:
+        type: integer
+        format: int32
+        minimum: 0
+        default: 0
+    Size:
+      name: size
+      in: query
+      required: false
+      description: Page size.
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 50
+        default: 20
+    CourtId:
+      name: courtId
+      in: path
+      required: true
+      description: Court identifier within the resolved tenant.
+      schema:
+        type: string
+        format: uuid
+    PhotoId:
+      name: photoId
+      in: path
+      required: true
+      description: Photo identifier within the resolved tenant.
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    Currency:
+      type: string
+      const: USD
+      description: ISO 4217 currency of every price. USD only in the MVP (Ecuador).
+    PriceCents:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Price per hour in cents of `currency`.
+    ComplexCard:
+      description: A visible complex as listed by the search of a zone.
+      allOf:
+        - $ref: '#/components/schemas/ComplexCardFields'
+      unevaluatedProperties: false
+    ComplexCardFields:
+      type: object
+      required: [subdomain, name, address, cityName, zoneName, minPricePerHourCents, maxPricePerHourCents, currency, coverPhotoUrl]
+      properties:
+        subdomain:
+          type: string
+          description: Opens the complex on `{subdomain}.playtodoo.com`.
+        name:
+          type: string
+        address:
+          type: string
+          description: Exact address as written by the owner.
+        cityName:
+          type: string
+          description: City (canton) of the complex, read from the location catalog.
+        zoneName:
+          type: string
+          description: Zone (urban or rural parish) of the complex, read from the location catalog.
+        minPricePerHourCents:
+          oneOf:
+            - $ref: '#/components/schemas/PriceCents'
+            - type: 'null'
+          description: Lowest price per hour of the active courts. Null when no court has a price (shown as «Precio no disponible»). Equal to the maximum when every court has the same price.
+        maxPricePerHourCents:
+          oneOf:
+            - $ref: '#/components/schemas/PriceCents'
+            - type: 'null'
+          description: Highest price per hour of the active courts. Null together with the minimum.
+        currency:
+          $ref: '#/components/schemas/Currency'
+        coverPhotoUrl:
+          type: string
+          format: uri
+          description: Public URL of the cover photo, served by `GET /public/complex/photos/{photoId}` on the host of the complex.
+    NearbyComplexCard:
+      description: A visible complex as listed by the search of nearby complexes, with its distance.
+      unevaluatedProperties: false
+      allOf:
+        - $ref: '#/components/schemas/ComplexCardFields'
+        - type: object
+          required: [distanceKm]
+          properties:
+            distanceKm:
+              type: number
+              format: double
+              minimum: 0
+              maximum: 15
+              description: Great-circle distance from the player, rounded to two decimals.
+    NearbyComplexesPage:
+      type: object
+      additionalProperties: false
+      required: [radiusKm, radiusExpanded, page, size, total, complexes]
+      properties:
+        radiusKm:
+          type: integer
+          format: int32
+          enum: [10, 15]
+          description: Radius actually used.
+        radiusExpanded:
+          type: boolean
+          description: True when the search widened from 10 km to 15 km because fewer than 10 complexes were found.
+        page:
+          type: integer
+          format: int32
+          minimum: 0
+        size:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 50
+        total:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Visible complexes within `radiusKm`.
+        complexes:
+          type: array
+          items:
+            $ref: '#/components/schemas/NearbyComplexCard'
+    ZoneComplexesPage:
+      type: object
+      additionalProperties: false
+      required: [page, size, total, complexes]
+      properties:
+        page:
+          type: integer
+          format: int32
+          minimum: 0
+        size:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 50
+        total:
+          type: integer
+          format: int32
+          minimum: 0
+        complexes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComplexCard'
+    LocationRef:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    Photo:
+      type: object
+      additionalProperties: false
+      required: [id, url, cover]
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri
+          description: Public URL on the host of the complex.
+        cover:
+          type: boolean
+          description: True for the cover photo, which is always the first one.
+    PhotoList:
+      type: object
+      additionalProperties: false
+      required: [photos, minPhotos, maxPhotos]
+      properties:
+        photos:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/Photo'
+        minPhotos:
+          type: integer
+          format: int32
+          const: 1
+        maxPhotos:
+          type: integer
+          format: int32
+          const: 5
+    PublicCourt:
+      type: object
+      additionalProperties: false
+      required: [id, name, pricePerHourCents, currency]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        pricePerHourCents:
+          oneOf:
+            - $ref: '#/components/schemas/PriceCents'
+            - type: 'null'
+          description: Null when the court has no price yet.
+        currency:
+          $ref: '#/components/schemas/Currency'
+    PublicComplex:
+      type: object
+      additionalProperties: false
+      required: [name, address, neighborhood, city, zone, latitude, longitude, timeZone, photos, courts]
+      properties:
+        name:
+          type: string
+        address:
+          type: [string, 'null']
+        neighborhood:
+          type: [string, 'null']
+          description: Optional free text shown next to the zone. Never used to search.
+        city:
+          oneOf:
+            - $ref: '#/components/schemas/LocationRef'
+            - type: 'null'
+        zone:
+          oneOf:
+            - $ref: '#/components/schemas/LocationRef'
+            - type: 'null'
+        latitude:
+          type: [number, 'null']
+          format: double
+        longitude:
+          type: [number, 'null']
+          format: double
+        timeZone:
+          type: string
+          description: IANA time zone of the complex.
+          examples: [America/Guayaquil]
+        photos:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/Photo'
+        courts:
+          type: array
+          description: Active courts, ordered by name.
+          items:
+            $ref: '#/components/schemas/PublicCourt'
+    SlotStatus:
+      type: string
+      enum: [FREE, OCCUPIED]
+      description: '`OCCUPIED` slots are not selectable.'
+    Slot:
+      type: object
+      additionalProperties: false
+      required: [start, end, status]
+      properties:
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/SlotStatus'
+    CourtAvailability:
+      type: object
+      additionalProperties: false
+      required: [courtId, date, timeZone, slotMinutes, slots]
+      properties:
+        courtId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        timeZone:
+          type: string
+          examples: [America/Guayaquil]
+        slotMinutes:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Length of every slot; 60 by default.
+          examples: [60]
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/Slot'
+    Latitude:
+      type: number
+      format: double
+      minimum: -90
+      maximum: 90
+      description: Decimal degrees, stored with 6 decimals.
+    Longitude:
+      type: number
+      format: double
+      minimum: -180
+      maximum: 180
+      description: Decimal degrees, stored with 6 decimals.
+    MissingProfileItem:
+      type: string
+      enum: [NAME, ADDRESS, LOCATION_POINT, ZONE, PHOTO]
+      description: What the profile lacks to be visible in the search.
+    PublicProfile:
+      type: object
+      additionalProperties: false
+      required: [name, address, neighborhood, latitude, longitude, city, zone, complete, missing, visibleInSearch]
+      properties:
+        name:
+          type: [string, 'null']
+        address:
+          type: [string, 'null']
+        neighborhood:
+          type: [string, 'null']
+        latitude:
+          oneOf:
+            - $ref: '#/components/schemas/Latitude'
+            - type: 'null'
+        longitude:
+          oneOf:
+            - $ref: '#/components/schemas/Longitude'
+            - type: 'null'
+        city:
+          oneOf:
+            - $ref: '#/components/schemas/LocationRef'
+            - type: 'null'
+        zone:
+          oneOf:
+            - $ref: '#/components/schemas/LocationRef'
+            - type: 'null'
+        complete:
+          type: boolean
+          description: Name, address, point, zone and at least one photo are present.
+        missing:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/MissingProfileItem'
+          description: Empty when `complete`. `app` shows what is missing in Spanish.
+        visibleInSearch:
+          type: boolean
+          description: |
+            `complete` and the tenant is `ACTIVE`. Computed from the profile itself, not from the
+            catalog, so it does not wait for the catalog to sync.
+    UpdatePublicProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [name, address, latitude, longitude, cityId, zoneId]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        address:
+          type: string
+          minLength: 1
+          maxLength: 200
+        neighborhood:
+          type: [string, 'null']
+          maxLength: 80
+          description: Optional free text, display only.
+        latitude:
+          $ref: '#/components/schemas/Latitude'
+        longitude:
+          $ref: '#/components/schemas/Longitude'
+        cityId:
+          type: string
+          format: uuid
+        zoneId:
+          type: string
+          format: uuid
+    ReorderPhotosRequest:
+      type: object
+      additionalProperties: false
+      required: [photoIds]
+      properties:
+        photoIds:
+          type: array
+          minItems: 1
+          maxItems: 5
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+    ProblemCode:
+      type: string
+      description: |
+        Stable machine-readable error code. The client shows the Spanish text:
+
+        | Code | Spanish text shown to the user |
+        |---|---|
+        | `TENANT_NOT_FOUND` | «No encontramos este complejo.» |
+        | `TENANT_UNAVAILABLE` | «Este complejo no está disponible por ahora.» |
+        | `INVALID_REQUEST` | «Revisa los datos e intenta de nuevo.» |
+        | `UNAUTHENTICATED` | «Inicia sesión para continuar.» |
+        | `FORBIDDEN` | «No tienes permiso para esta acción.» |
+        | `ZONE_NOT_FOUND` | «Esa zona ya no está disponible. Elige otra.» |
+        | `COURT_NOT_FOUND` | «No encontramos esta cancha.» |
+        | `PHOTO_NOT_FOUND` | «No encontramos esta foto.» |
+        | `VALIDATION_FAILED` | «Revisa los campos marcados.» |
+        | `LOCATION_INVALID` | «Elige una ciudad y una zona válidas de la lista.» |
+        | `PHOTO_TYPE_NOT_ALLOWED` | «La foto debe ser JPG, PNG o WEBP.» |
+        | `PHOTO_TOO_LARGE` | «La foto supera el máximo de 5 MB.» |
+        | `PHOTO_LIMIT_REACHED` | «Puedes tener como máximo 5 fotos.» |
+        | `PHOTO_MINIMUM_REQUIRED` | «El complejo debe tener al menos 1 foto.» |
+      enum:
+        - TENANT_NOT_FOUND
+        - TENANT_UNAVAILABLE
+        - INVALID_REQUEST
+        - UNAUTHENTICATED
+        - FORBIDDEN
+        - ZONE_NOT_FOUND
+        - COURT_NOT_FOUND
+        - PHOTO_NOT_FOUND
+        - VALIDATION_FAILED
+        - LOCATION_INVALID
+        - PHOTO_TYPE_NOT_ALLOWED
+        - PHOTO_TOO_LARGE
+        - PHOTO_LIMIT_REACHED
+        - PHOTO_MINIMUM_REQUIRED
+    Problem:
+      type: object
+      description: Problem Details (RFC 9457) with a stable `code` extension.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: URI identifying the problem type.
+        title:
+          type: string
+          description: Short developer-facing summary. Not shown to end users.
+        status:
+          type: integer
+          format: int32
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+          description: Developer-facing explanation of this occurrence. Never contains personal data.
+        instance:
+          type: string
+          format: uri-reference
+        code:
+          $ref: '#/components/schemas/ProblemCode'
+  responses:
+    InvalidRequest:
+      description: '`INVALID_REQUEST`: malformed body or parameters (for example a latitude out of range or `size` above 50).'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            invalidRequest:
+              value:
+                type: https://playtodoo.com/problems/invalid-request
+                title: Invalid request
+                status: 400
+                detail: '`lat` must be between -90 and 90.'
+                code: INVALID_REQUEST
+    Unauthenticated:
+      description: '`UNAUTHENTICATED`: missing or invalid staff token of this tenant.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            unauthenticated:
+              value:
+                type: https://playtodoo.com/problems/unauthenticated
+                title: Authentication required
+                status: 401
+                code: UNAUTHENTICATED
+    Forbidden:
+      description: '`FORBIDDEN`: the staff role does not allow this operation. `TENANT_UNAVAILABLE`: the complex is suspended or archived.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            forbidden:
+              value:
+                type: https://playtodoo.com/problems/forbidden
+                title: Forbidden
+                status: 403
+                code: FORBIDDEN
+            tenantUnavailable:
+              $ref: '#/components/examples/TenantUnavailableProblem'
+    TenantUnavailable:
+      description: '`TENANT_UNAVAILABLE`: the complex is suspended or archived. The reason is not disclosed.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            tenantUnavailable:
+              $ref: '#/components/examples/TenantUnavailableProblem'
+    TenantNotFound:
+      description: '`TENANT_NOT_FOUND`: unknown, retired or malformed subdomain, or a purged complex.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            tenantNotFound:
+              $ref: '#/components/examples/TenantNotFoundProblem'
+    ZoneNotFound:
+      description: '`ZONE_NOT_FOUND`: no active zone with this id.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            zoneNotFound:
+              value:
+                type: https://playtodoo.com/problems/zone-not-found
+                title: Zone not found
+                status: 404
+                code: ZONE_NOT_FOUND
+    CourtNotFound:
+      description: '`COURT_NOT_FOUND`: no active court with this id in the resolved complex. `TENANT_NOT_FOUND` as usual.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            courtNotFound:
+              value:
+                type: https://playtodoo.com/problems/court-not-found
+                title: Court not found
+                status: 404
+                code: COURT_NOT_FOUND
+            tenantNotFound:
+              $ref: '#/components/examples/TenantNotFoundProblem'
+    PhotoNotFound:
+      description: '`PHOTO_NOT_FOUND`: no photo with this id in the resolved complex. `TENANT_NOT_FOUND` as usual.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            photoNotFound:
+              value:
+                type: https://playtodoo.com/problems/photo-not-found
+                title: Photo not found
+                status: 404
+                code: PHOTO_NOT_FOUND
+            tenantNotFound:
+              $ref: '#/components/examples/TenantNotFoundProblem'
+    PhotoTooLarge:
+      description: '`PHOTO_TOO_LARGE`: the file exceeds 5 MB. Nothing is stored.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            tooLarge:
+              value:
+                type: https://playtodoo.com/problems/photo-too-large
+                title: Photo too large
+                status: 413
+                detail: The maximum size is 5 MB.
+                code: PHOTO_TOO_LARGE
+    ValidationFailed:
+      description: '`VALIDATION_FAILED`: the request breaks a rule of the operation.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            validationFailed:
+              value:
+                type: https://playtodoo.com/problems/validation-failed
+                title: Validation failed
+                status: 422
+                detail: '`photoIds` must list every current photo exactly once.'
+                code: VALIDATION_FAILED
+  examples:
+    TenantUnavailableProblem:
+      value:
+        type: https://playtodoo.com/problems/tenant-unavailable
+        title: Complex unavailable
+        status: 403
+        code: TENANT_UNAVAILABLE
+    TenantNotFoundProblem:
+      value:
+        type: https://playtodoo.com/problems/tenant-not-found
+        title: Complex not found
+        status: 404
+        code: TENANT_NOT_FOUND
+    IncompleteProfile:
+      summary: New complex, nothing filled in yet
+      value:
+        name: Canchas El Sol
+        address: null
+        neighborhood: null
+        latitude: null
+        longitude: null
+        city: null
+        zone: null
+        complete: false
+        missing: [ADDRESS, LOCATION_POINT, ZONE, PHOTO]
+        visibleInSearch: false
+    CompleteProfile:
+      summary: Complete and visible
+      value:
+        name: Canchas El Sol
+        address: Av. Amazonas N34-120 y Av. Atahualpa
+        neighborhood: El Batán
+        latitude: -0.176500
+        longitude: -78.480200
+        city:
+          id: 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+          name: Quito
+        zone:
+          id: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+          name: Iñaquito
+        complete: true
+        missing: []
+        visibleInSearch: true
+    TwoPhotos:
+      value:
+        photos:
+          - id: 3f2b8c1d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
+            url: https://canchas-el-sol.playtodoo.com/api/v1/public/complex/photos/3f2b8c1d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
+            cover: true
+          - id: 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a
+            url: https://canchas-el-sol.playtodoo.com/api/v1/public/complex/photos/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a
+            cover: false
+        minPhotos: 1
+        maxPhotos: 5
