@@ -27,10 +27,11 @@ pnpm dev --port <puerto>   # abrir /dev/public-profile (solo en desarrollo)
 | `pnpm build` | En verde; Leaflet queda fuera del bundle de producción (solo lo usa la pantalla de desarrollo) |
 | Navegador (Chromium, Playwright 1.65.1), 1280 × 900 y 390 × 844 | Recorrido completo sin errores de página; capturas abajo |
 
-**Intermitencia preexistente:** con la suite completa en paralelo, `bookings/screens/StaffCalendarPage.test.tsx`
-falla a veces (1 de 3 corridas en `develop` sin estos cambios; con ellos, 7 de 13, porque la suite tiene más
-carga). Este PR no toca ese módulo. Las pruebas de `public-profile` fallaron 1 vez en esas 13 corridas (la primera,
-«places the point…», bajo la misma carga) y pasaron en las 12 siguientes y por separado.
+**Prueba inestable corregida (devolución de QA):** `bookings/screens/StaffCalendarPage.test.tsx` fallaba a veces en
+CI (run 46489291775) y en `develop`. Tras guardar, el día se recarga sin quitar las filas viejas, y la prueba leía la
+fila una sola vez. Ahora espera el texto nuevo con `waitFor` (solo cambia la prueba). El arreglo va en el PR #53
+hacia `develop` y también en esta rama. Con el arreglo: 6 de 6 corridas completas en verde en `develop` y 4 de 4 en
+esta rama.
 
 ## Criterios de la épica
 
