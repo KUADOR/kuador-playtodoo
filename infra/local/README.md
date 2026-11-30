@@ -13,6 +13,8 @@ host layout as the deployed environments (ADR-002):
 | `localhost`, `www`, nested subdomains | proxy | `404` |
 
 Browsers and curl resolve `*.localhost` to the loopback address: no hosts file is needed.
+The proxy image is built on the first start (Caddy plus the rate limit module of the public endpoints;
+it needs network access). After changing `infra/proxy/Dockerfile`, add `--build` to the command below.
 Whether a subdomain is well formed and belongs to a complex is decided by the api (`404 TENANT_NOT_FOUND`).
 
 ## Start
