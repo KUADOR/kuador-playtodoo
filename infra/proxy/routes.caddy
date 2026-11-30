@@ -14,8 +14,33 @@
 #
 # reverse_proxy keeps the original Host and sets X-Forwarded-For, X-Forwarded-Proto and
 # X-Forwarded-Host, replacing the client's values unless the request comes from trusted_proxies.
+#
+# Public endpoints (no session) are rate limited per client address on every host before they reach the
+# api; beyond the limit the proxy answers 429 with Retry-After. Needs the rate limit module that
+# infra/proxy/Dockerfile builds in.
+
+(platodo_public_api_rate_limit) {
+	rate_limit {
+		zone public_api {
+			match {
+				# Prefix of the public endpoints: keep it equal to contracts/ (PLATODO-139). Both the
+				# prefix of the approved design and the versioned one are listed until that contract lands.
+				path /api/publico/* /api/v1/public/*
+			}
+			# The address Caddy resolved for the client: a spoofed X-Forwarded-For changes it only when
+			# the request comes from trusted_proxies.
+			key {client_ip}
+			events {$PLATODO_PUBLIC_RATE_LIMIT_EVENTS:300}
+			window {$PLATODO_PUBLIC_RATE_LIMIT_WINDOW:1m}
+			# An IPv6 client owns a whole /64: count it as one client.
+			ipv6_prefix 64
+		}
+	}
+}
 
 (platodo_routes) {
+	import platodo_public_api_rate_limit
+
 	@platform_api host api.{$PLATODO_ROOT_DOMAIN}
 	handle @platform_api {
 		reverse_proxy {$PLATODO_API_UPSTREAM}

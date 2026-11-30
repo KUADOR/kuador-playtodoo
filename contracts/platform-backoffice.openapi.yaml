@@ -21,8 +21,9 @@ info:
     - `SUPER_ADMIN`: every operation.
     - `OPERATOR`: reads the complex list, detail, payments and history, plus the operations guarded
       by a capability that the `SUPER_ADMIN` enabled: `COMPLEX_CREATE`,
-      `SUBSCRIPTION_PAYMENT_RECORD`, `SUBSCRIPTION_STATUS_CHANGE` and `TENANT_DATA_ACCESS`. All are
-      disabled initially.
+      `SUBSCRIPTION_PAYMENT_RECORD`, `SUBSCRIPTION_STATUS_CHANGE`, `TENANT_DATA_ACCESS` and
+      `LOCATION_CATALOG_MANAGE` (administration of the location catalog, `locations.openapi.yaml`).
+      All are disabled initially.
     - Operations marked **SUPER_ADMIN only** answer `403 FORBIDDEN` to an `OPERATOR`. Operations
       guarded by a capability the operator does not have (or no longer has) answer
       `403 CAPABILITY_REVOKED`; the change applies to the next request.
@@ -140,7 +141,7 @@ paths:
                     id: 4e5f6a7b-8c9d-4e0f-a1b2-c3d4e5f6a7b8
                     displayName: Sam Example
                     role: SUPER_ADMIN
-                    capabilities: [COMPLEX_CREATE, SUBSCRIPTION_PAYMENT_RECORD, SUBSCRIPTION_STATUS_CHANGE, TENANT_DATA_ACCESS]
+                    capabilities: [COMPLEX_CREATE, SUBSCRIPTION_PAYMENT_RECORD, SUBSCRIPTION_STATUS_CHANGE, TENANT_DATA_ACCESS, LOCATION_CATALOG_MANAGE]
                 operator:
                   summary: Operator with one capability enabled
                   value:
@@ -1465,7 +1466,8 @@ components:
     Capability:
       type: string
       description: Delegable capability. Defined in code; the SUPER_ADMIN enables it for operators.
-      enum: [COMPLEX_CREATE, SUBSCRIPTION_PAYMENT_RECORD, SUBSCRIPTION_STATUS_CHANGE, TENANT_DATA_ACCESS]
+      enum: [COMPLEX_CREATE, SUBSCRIPTION_PAYMENT_RECORD, SUBSCRIPTION_STATUS_CHANGE, TENANT_DATA_ACCESS,
+        LOCATION_CATALOG_MANAGE]
     SubscriptionStatus:
       type: string
       description: Commercial status of the subscription. Changed only by hand (ADR-014).

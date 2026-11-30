@@ -8,7 +8,11 @@ include:
 
 services:
   proxy:
-    image: caddy:2.11.9-alpine
+    # Caddy with the rate limit module (first start builds it; needs network).
+    build:
+      context: ../proxy
+      target: local
+    image: platodo-proxy-local
     command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile.local", "--adapter", "caddyfile"]
     environment:
       PLATODO_ROOT_DOMAIN: localhost

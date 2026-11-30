@@ -8,10 +8,12 @@ import com.kuador.platodo.api.complexes.application.port.out.ComplexCatalog;
 import com.kuador.platodo.api.complexes.domain.CatalogEntry;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 
 /**
- * The catalog through the global persistence unit. Its callers run with the {@code tenant} row of the complex locked,
- * so two changes of one complex never race for its catalog row.
+ * The lifecycle columns of the catalog through the global persistence unit. The lifecycle (inside the transaction of
+ * the change) and {@link JpaPublicProfileCatalog} (after the commit of the complex) write the same row from different
+ * transactions, so every write locks the row first: neither overwrites the columns the other just committed.
  */
 public final class JpaComplexCatalog implements ComplexCatalog {
 
@@ -24,31 +26,31 @@ public final class JpaComplexCatalog implements ComplexCatalog {
 
     @Override
     public void show(CatalogEntry entry, Instant at) {
-        rowOf(entry.tenantId()).ifPresentOrElse(
+        lockedRowOf(entry.tenantId()).ifPresentOrElse(
                 row -> row.show(entry, at),
-                () -> global.persist(new ComplexCatalogEntity(entry, at)));
+                () -> global.persist(ComplexCatalogEntity.listed(entry, at)));
         global.flush();
     }
 
     @Override
     public void hide(UUID tenantId, Instant at) {
-        rowOf(tenantId).ifPresent(row -> row.hide(at));
+        lockedRowOf(tenantId).ifPresent(row -> row.hide(at));
         global.flush();
     }
 
     @Override
     public void changeSubdomain(UUID tenantId, String subdomain, Instant at) {
-        rowOf(tenantId).ifPresent(row -> row.changeSubdomain(subdomain, at));
+        lockedRowOf(tenantId).ifPresent(row -> row.changeSubdomain(subdomain, at));
         global.flush();
     }
 
     @Override
     public void remove(UUID tenantId) {
-        rowOf(tenantId).ifPresent(global::remove);
+        lockedRowOf(tenantId).ifPresent(global::remove);
         global.flush();
     }
 
-    private Optional<ComplexCatalogEntity> rowOf(UUID tenantId) {
-        return Optional.ofNullable(global.find(ComplexCatalogEntity.class, tenantId));
+    private Optional<ComplexCatalogEntity> lockedRowOf(UUID tenantId) {
+        return Optional.ofNullable(global.find(ComplexCatalogEntity.class, tenantId, LockModeType.PESSIMISTIC_WRITE));
     }
 }
