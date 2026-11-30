@@ -85,7 +85,8 @@ class PlatformRolesMigrationIT {
                 .query()
                 .listOfRows();
         assertThat(rows).extracting(row -> row.get("capability_key")).containsExactly(
-                "COMPLEX_CREATE", "SUBSCRIPTION_PAYMENT_RECORD", "SUBSCRIPTION_STATUS_CHANGE", "TENANT_DATA_ACCESS");
+                "COMPLEX_CREATE", "LOCATION_CATALOG_MANAGE", "SUBSCRIPTION_PAYMENT_RECORD", "SUBSCRIPTION_STATUS_CHANGE",
+                "TENANT_DATA_ACCESS");
         assertThat(rows).allSatisfy(row -> {
             assertThat(row.get("enabled")).isEqualTo(false);
             assertThat(row.get("version")).isEqualTo(0L);

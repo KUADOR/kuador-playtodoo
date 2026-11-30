@@ -11,10 +11,13 @@ import com.kuador.platodo.api.complexes.domain.CatalogEntry;
  */
 public interface ComplexCatalog {
 
-    /** Lists {@code entry} as visible, creating its row if the complex had none. */
+    /**
+     * Marks the complex active at the subdomain of {@code entry}, creating its row if it had none. It is visible in the
+     * search only while its public profile is complete as well (D13).
+     */
     void show(CatalogEntry entry, Instant at);
 
-    /** Hides the complex; a complex without a row stays without one. */
+    /** Marks the complex not active, so it is not visible; a complex without a row stays without one. */
     void hide(UUID tenantId, Instant at);
 
     /** Moves a listed complex to its new subdomain; a complex without a row stays without one. */
