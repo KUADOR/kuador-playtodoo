@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
 # Smoke test of the subdomain proxy (infra/proxy/Caddyfile.local + routes.caddy).
-# Starts the proxy in front of echo upstreams and checks routing, Host forwarding and 404s.
+# Starts the proxy in front of echo upstreams and checks routing, Host forwarding, 404s and the rate
+# limit of the public endpoints.
 # Usage: infra/proxy/test/smoke.sh   (needs Docker with Compose and curl)
 set -euo pipefail
 
 readonly COMPOSE_FILE="$(cd "$(dirname "$0")" && pwd)/compose.yaml"
 readonly PORT="${SMOKE_PROXY_PORT:-18000}"
+readonly PUBLIC_RATE_LIMIT_EVENTS="${SMOKE_PUBLIC_RATE_LIMIT_EVENTS:-5}"
 readonly SPOOFED_FORWARDED_HOST="spoofed.localhost"
+readonly SPOOFED_CLIENT_ADDRESS="203.0.113.9"
 failures=0
 
-compose() { SMOKE_PROXY_PORT="$PORT" docker compose -f "$COMPOSE_FILE" "$@"; }
+compose() {
+  SMOKE_PROXY_PORT="$PORT" SMOKE_PUBLIC_RATE_LIMIT_EVENTS="$PUBLIC_RATE_LIMIT_EVENTS" \
+    docker compose -f "$COMPOSE_FILE" "$@"
+}
 
 cleanup() { compose down --remove-orphans >/dev/null 2>&1 || true; }
 trap cleanup EXIT
@@ -48,6 +54,18 @@ expect_not_found() {
   if [[ "$status" == "404" ]]; then pass "${host}${path} -> 404"; else fail "${host}${path} -> 404 (status $status)"; fi
 }
 
+# expect_rate_limited <host> <path>: the proxy answers 429 with Retry-After. The spoofed X-Forwarded-For
+# must not count as another client (the sender is not a trusted proxy).
+expect_rate_limited() {
+  local host="$1" path="$2" headers
+  headers="$(curl -sS --max-time 5 --resolve "${host}:${PORT}:127.0.0.1" -o /dev/null -D - \
+    -H "X-Forwarded-For: ${SPOOFED_CLIENT_ADDRESS}" "http://${host}:${PORT}${path}" | tr -d '\r')"
+  local name="${host}${path} -> 429"
+  grep -Eq '^HTTP/[0-9.]+ 429' <<<"$headers" || { fail "$name ($(head -n 1 <<<"$headers"))"; return; }
+  grep -Eiq '^Retry-After: [0-9]+$' <<<"$headers" || { fail "$name (no Retry-After)"; return; }
+  pass "$name"
+}
+
 compose up -d --wait --quiet-pull
 
 echo "Tenant hosts reach the api (/api) and the app (rest) with their own Host:"
@@ -74,6 +92,19 @@ expect_not_found localhost /
 expect_not_found www.localhost /
 expect_not_found nested.club.localhost /api/v1/tenant
 expect_not_found canchaselsol.example.com /api/v1/tenant
+
+echo "Public endpoints: ${PUBLIC_RATE_LIMIT_EVENTS} requests per client pass, on tenant and global hosts alike; then 429:"
+for (( sent = 1; sent < PUBLIC_RATE_LIMIT_EVENTS; sent++ )); do
+  expect_routed canchaselsol.localhost /api/publico/complejo api
+done
+expect_routed api.localhost /api/v1/public/complexes/nearby api
+expect_rate_limited canchaselsol.localhost /api/publico/complejo
+expect_rate_limited club-norte-2.localhost /api/publico/complejo
+expect_rate_limited api.localhost /api/v1/public/complexes/nearby
+
+echo "The other endpoints are not limited:"
+expect_routed canchaselsol.localhost /api/v1/tenant api
+expect_routed canchaselsol.localhost / app
 
 if (( failures > 0 )); then
   echo "${failures} check(s) failed"
