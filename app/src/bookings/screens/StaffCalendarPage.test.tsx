@@ -34,6 +34,11 @@ function renderPage(api: StaffBookingsApi = createInMemoryStaffBookingsApi({ cou
   return { user, api }
 }
 
+/** After a change the day reloads in place and keeps the old rows until the answer arrives: wait for the new text. */
+async function expectRowToHaveText(time: string, text: string) {
+  await waitFor(async () => expect(await rowAt(time)).toHaveTextContent(text))
+}
+
 async function rowAt(time: string) {
   const list = await screen.findByRole('list', { name: 'Franjas del día' })
   const row = within(list)
@@ -123,7 +128,7 @@ describe('StaffCalendarPage · manual booking (criterion 8)', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByRole('status')).toHaveTextContent('Reserva guardada.')
-    expect(await rowAt('19:00–20:00')).toHaveTextContent('ConfirmadaSam')
+    await expectRowToHaveText('19:00–20:00', 'ConfirmadaSam')
   })
 
   it('asks for the holder name before saving', async () => {
@@ -180,7 +185,7 @@ describe('StaffCalendarPage · block (criteria 9 and 10)', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar bloqueo' }))
 
     expect(await screen.findByRole('status')).toHaveTextContent('Bloqueo guardado.')
-    expect(await rowAt('19:00–20:00')).toHaveTextContent('BloqueoMantenimiento')
+    await expectRowToHaveText('19:00–20:00', 'BloqueoMantenimiento')
   })
 
   it('rejects a block over a booking, lets the staff see and cancel it, and then blocks', async () => {
@@ -217,7 +222,7 @@ describe('StaffCalendarPage · block (criteria 9 and 10)', () => {
     await user.click(within(blockDialog).getByRole('button', { name: 'Guardar bloqueo' }))
 
     expect(await screen.findByText('Bloqueo guardado. La franja ya no está disponible para jugadores.')).toBeInTheDocument()
-    expect(await rowAt('20:00–21:00')).toHaveTextContent('Bloqueo')
+    await expectRowToHaveText('20:00–21:00', 'Bloqueo')
   })
 
   it('keeps the booking when the cancellation is not confirmed', async () => {
