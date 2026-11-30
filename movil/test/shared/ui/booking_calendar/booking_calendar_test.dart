@@ -476,6 +476,24 @@ void main() {
       ]);
       expect(find.text('30 nov – 6 dic 2026'), findsOneWidget);
     });
+
+    testWidgets('opens on initialDate and still marks today', (tester) async {
+      await _pumpCalendar(
+        tester,
+        const BookingCalendar(
+          slotDurationMinutes: 60,
+          days: [],
+          today: '2026-12-04',
+          initialDate: '2026-12-05',
+        ),
+      );
+
+      expect(find.text('sábado 5 de diciembre de 2026'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Día anterior'));
+      await tester.pump();
+      expect(find.textContaining(CalendarText.today), findsWidgets);
+    });
   });
 
   group('loading and error', () {

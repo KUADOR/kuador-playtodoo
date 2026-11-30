@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/booking/booking_preview_screen.dart';
+import '../features/complex_detail/complex_detail_preview_screen.dart';
 import '../features/design_catalog/design_catalog_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/tenant/tenant_entry_screen.dart';
@@ -9,6 +10,7 @@ import '../features/tenant/tenant_preview_screen.dart';
 
 abstract final class AppRoutes {
   static const String home = '/';
+  static const String complexDetailPreview = '/complex-detail-preview';
   static const String designCatalog = '/design-catalog';
   static const String bookingPreview = '/booking-preview';
   static const String tenantPreview = '/tenant-preview';
@@ -25,6 +27,8 @@ Map<String, WidgetBuilder> buildAppRoutes({
   return {
     AppRoutes.home: (_) =>
         HomeScreen(showDesignCatalogLink: enableDesignCatalog),
+    if (enableDesignCatalog)
+      AppRoutes.complexDetailPreview: (_) => const ComplexDetailPreviewScreen(),
     if (enableDesignCatalog)
       AppRoutes.designCatalog: (_) => const DesignCatalogScreen(),
     if (enableDesignCatalog)

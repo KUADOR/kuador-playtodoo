@@ -24,6 +24,7 @@ class BookingCalendar extends StatefulWidget {
     required this.slotDurationMinutes,
     required this.days,
     required this.today,
+    this.initialDate,
     this.initialView = CalendarView.day,
     this.mode = CalendarMode.editable,
     this.selected,
@@ -41,8 +42,14 @@ class BookingCalendar extends StatefulWidget {
   final List<CalendarDay> days;
 
   /// Injected current date of the complex; the calendar never reads the
-  /// clock. It opens on the period containing it.
+  /// clock. It opens on the period containing it, unless [initialDate] says
+  /// otherwise.
   final IsoDate today;
+
+  /// Date whose period is shown first; [today] when null. Afterwards the
+  /// person moves the period. To jump to another date, rebuild the calendar
+  /// with a new key.
+  final IsoDate? initialDate;
 
   /// View shown first; afterwards the person changes it.
   final CalendarView initialView;
@@ -70,7 +77,7 @@ class BookingCalendar extends StatefulWidget {
 
 class _BookingCalendarState extends State<BookingCalendar> {
   late CalendarView _view = widget.initialView;
-  late IsoDate _anchor = widget.today;
+  late IsoDate _anchor = widget.initialDate ?? widget.today;
   late CalendarSource _source = _createSource();
 
   CalendarSource _createSource() => CalendarSource(
