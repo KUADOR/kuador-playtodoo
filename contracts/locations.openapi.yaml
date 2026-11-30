@@ -1,0 +1,731 @@
+openapi: 3.1.0
+info:
+  title: Playtodoo Locations API
+  version: 1.0.0
+  summary: Catalog of cities (cantons) and zones (urban and rural parishes) of Ecuador, its public reads and its administration by Kuador.
+  description: |
+    Contract of the **Locations** module of the `api` (epic PLATODO-97; ADR-008 in
+    `docs/adr/ADR-008-catalogo-global-de-complejos.md`, decisions D12, D19 to D24).
+
+    **Global host only.** Every operation is served on `api.playtodoo.com/api/v1`: the catalog lives
+    in the global schema and holds no data of any complex. A request on a tenant host answers `404`.
+
+    **Model.** A city is a canton; a zone is an urban or rural parish and belongs to one city. The
+    initial load comes from the political-administrative division (DPA) of INEC, with its DPA code
+    (D24). Kuador keeps it up to date from `backoffice`. Cities and zones are **never deleted**, only
+    deactivated (D20): a complex that already uses an inactive zone keeps it, but the zone is no
+    longer offered in suggestions nor in the chained lists.
+
+    **Callers.**
+
+    | Operations | Caller | Auth |
+    |---|---|---|
+    | `/public/locations/**` | `movil` (zone suggestions), `app` (chained lists of the public profile) | None |
+    | `/locations/**` | `backoffice` | Platform token: `SUPER_ADMIN`, or `OPERATOR` with capability `LOCATION_CATALOG_MANAGE` |
+
+    **Audit.** Every change made through `/locations/**` is recorded in the global audit (who, when,
+    which city or zone and the values before and after). It is not data of a complex, so no reason
+    is asked (ADR-003 does not apply).
+
+    **Search text.** Suggestions match a normalized form of the zone and city names: lower case and
+    without diacritics, computed by the `api` when saving (no `unaccent` extension). «inaq» matches
+    «Iñaquito».
+
+    **Errors.** Every error uses Problem Details (RFC 9457) with a stable machine-readable `code`.
+    Clients map `code` to the Spanish user-facing text listed in `ProblemCode`; `title` and `detail`
+    are for developers and logs and never contain personal data.
+  contact:
+    name: Kuador
+servers:
+  - url: https://api.playtodoo.com/api/v1
+    description: Global context (no tenant).
+tags:
+  - name: Public locations
+    description: Zone suggestions and chained lists of active cities and zones. Public.
+  - name: Location catalog
+    description: Administration of cities and zones by Kuador from `backoffice`. Platform token.
+security:
+  - bearerAuth: []
+paths:
+  /public/locations/zones/suggestions:
+    get:
+      tags: [Public locations]
+      operationId: suggestZones
+      summary: Suggest zones whose name or city starts with or contains the text.
+      description: |
+        At most 8 suggestions. Only active zones of active cities that have at least one visible
+        complex in the global catalog. Prefix matches come first, then the rest, each group ordered
+        by zone and city name. No match answers an empty list (`movil` shows «No hay sugerencias»);
+        free text is never searched.
+      security: []
+      parameters:
+        - name: text
+          in: query
+          required: true
+          description: What the player typed. Trimmed; at least 2 characters.
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 60
+          example: inaq
+      responses:
+        '200':
+          description: Suggestions, possibly empty.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ZoneSuggestions'
+              examples:
+                inaquito:
+                  value:
+                    suggestions:
+                      - zoneId: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+                        cityId: 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+                        label: Iñaquito, Quito
+                none:
+                  summary: No zone matches
+                  value:
+                    suggestions: []
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+  /public/locations/cities:
+    get:
+      tags: [Public locations]
+      operationId: listActiveCities
+      summary: List the active cities, ordered by name.
+      description: First list of the chained selection of the public profile in `app`.
+      security: []
+      responses:
+        '200':
+          description: Active cities.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PublicCity'
+              examples:
+                some:
+                  value:
+                    - id: 2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e
+                      name: Guayaquil
+                    - id: 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+                      name: Quito
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+  /public/locations/cities/{cityId}/zones:
+    get:
+      tags: [Public locations]
+      operationId: listActiveZonesOfCity
+      summary: List the active zones of an active city, ordered by name.
+      description: Second list of the chained selection. An unknown or inactive city answers `404 CITY_NOT_FOUND`.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CityId'
+      responses:
+        '200':
+          description: Active zones of the city.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PublicZone'
+              examples:
+                quito:
+                  value:
+                    - id: 7e8f9a0b-1c2d-4e3f-8a4b-5c6d7e8f9a0b
+                      name: Calderón
+                      type: RURAL
+                    - id: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+                      name: Iñaquito
+                      type: URBAN
+        '404':
+          $ref: '#/components/responses/CityNotFound'
+  /locations/cities:
+    get:
+      tags: [Location catalog]
+      operationId: listCities
+      summary: List every city, active or not, ordered by name.
+      description: Requires `LOCATION_CATALOG_MANAGE` (always granted to `SUPER_ADMIN`).
+      parameters:
+        - name: active
+          in: query
+          required: false
+          description: Only active (`true`) or only inactive (`false`) cities. Both when absent.
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Cities.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/City'
+              examples:
+                some:
+                  value:
+                    - id: 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+                      name: Quito
+                      countryCode: EC
+                      dpaCode: '1701'
+                      active: true
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CapabilityForbidden'
+    post:
+      tags: [Location catalog]
+      operationId: createCity
+      summary: Add a city (canton). It starts active.
+      description: |
+        Requires `LOCATION_CATALOG_MANAGE`. The name is unique within the country, ignoring case and
+        diacritics; the DPA code, when given, is unique. Audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCityRequest'
+            examples:
+              quito:
+                value:
+                  name: Quito
+                  countryCode: EC
+                  dpaCode: '1701'
+      responses:
+        '201':
+          description: Created city.
+          headers:
+            Location:
+              description: URL of the city in the catalog.
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/City'
+              examples:
+                quito:
+                  $ref: '#/components/examples/Quito'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CapabilityForbidden'
+        '409':
+          $ref: '#/components/responses/LocationConflict'
+  /locations/cities/{cityId}:
+    put:
+      tags: [Location catalog]
+      operationId: updateCity
+      summary: Rename, deactivate or reactivate a city.
+      description: |
+        Requires `LOCATION_CATALOG_MANAGE`. Deactivating a city hides it and its zones from the
+        public lists and suggestions; its zones keep their own `active` flag. Complexes that use it
+        keep their location and stay in the search by distance. A rename shows up in the search at
+        once, because the catalog reads names with a join (D21). Audited.
+      parameters:
+        - $ref: '#/components/parameters/CityId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCityRequest'
+            examples:
+              deactivate:
+                value:
+                  name: Quito
+                  active: false
+      responses:
+        '200':
+          description: City after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/City'
+              examples:
+                quito:
+                  $ref: '#/components/examples/Quito'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CapabilityForbidden'
+        '404':
+          $ref: '#/components/responses/CityNotFound'
+        '409':
+          $ref: '#/components/responses/LocationConflict'
+  /locations/zones:
+    get:
+      tags: [Location catalog]
+      operationId: listZones
+      summary: List every zone of a city, active or not, ordered by name.
+      description: Requires `LOCATION_CATALOG_MANAGE`.
+      parameters:
+        - name: cityId
+          in: query
+          required: true
+          description: City whose zones are listed.
+          schema:
+            type: string
+            format: uuid
+        - name: active
+          in: query
+          required: false
+          description: Only active (`true`) or only inactive (`false`) zones. Both when absent.
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Zones of the city.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Zone'
+              examples:
+                quito:
+                  value:
+                    - id: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+                      cityId: 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+                      name: Iñaquito
+                      type: URBAN
+                      dpaCode: null
+                      active: true
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CapabilityForbidden'
+        '404':
+          $ref: '#/components/responses/CityNotFound'
+    post:
+      tags: [Location catalog]
+      operationId: createZone
+      summary: Add a zone (urban or rural parish) to a city. It starts active.
+      description: |
+        Requires `LOCATION_CATALOG_MANAGE`. The name is unique within its city, ignoring case and
+        diacritics; the DPA code, when given, is unique. The city may be inactive. Audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateZoneRequest'
+            examples:
+              inaquito:
+                value:
+                  cityId: 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+                  name: Iñaquito
+                  type: URBAN
+      responses:
+        '201':
+          description: Created zone.
+          headers:
+            Location:
+              description: URL of the zone in the catalog.
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Zone'
+              examples:
+                inaquito:
+                  $ref: '#/components/examples/Inaquito'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CapabilityForbidden'
+        '404':
+          $ref: '#/components/responses/CityNotFound'
+        '409':
+          $ref: '#/components/responses/LocationConflict'
+  /locations/zones/{zoneId}:
+    put:
+      tags: [Location catalog]
+      operationId: updateZone
+      summary: Rename, deactivate or reactivate a zone.
+      description: |
+        Requires `LOCATION_CATALOG_MANAGE`. The city and the type do not change. Deactivating hides
+        the zone from suggestions and lists; complexes that use it keep it and stay in the search by
+        distance. Audited.
+      parameters:
+        - $ref: '#/components/parameters/ZoneId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateZoneRequest'
+            examples:
+              rename:
+                value:
+                  name: Iñaquito
+                  active: true
+      responses:
+        '200':
+          description: Zone after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Zone'
+              examples:
+                inaquito:
+                  $ref: '#/components/examples/Inaquito'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/CapabilityForbidden'
+        '404':
+          $ref: '#/components/responses/ZoneNotFound'
+        '409':
+          $ref: '#/components/responses/LocationConflict'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Platform access token (`platform-backoffice.openapi.yaml`).
+  parameters:
+    CityId:
+      name: cityId
+      in: path
+      required: true
+      description: City identifier.
+      schema:
+        type: string
+        format: uuid
+    ZoneId:
+      name: zoneId
+      in: path
+      required: true
+      description: Zone identifier.
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    ZoneType:
+      type: string
+      enum: [URBAN, RURAL]
+      description: Urban or rural parish.
+    LocationName:
+      type: string
+      minLength: 1
+      maxLength: 80
+    CityDpaCode:
+      type: string
+      pattern: '^[0-9]{4}$'
+      description: INEC DPA code of the canton (province and canton).
+    ZoneDpaCode:
+      type: string
+      pattern: '^[0-9]{6}$'
+      description: INEC DPA code of the parish (province, canton and parish).
+    ZoneSuggestion:
+      type: object
+      additionalProperties: false
+      required: [zoneId, cityId, label]
+      properties:
+        zoneId:
+          type: string
+          format: uuid
+        cityId:
+          type: string
+          format: uuid
+        label:
+          type: string
+          description: Zone and city, as shown to the player.
+          examples: ['Iñaquito, Quito']
+    ZoneSuggestions:
+      type: object
+      additionalProperties: false
+      required: [suggestions]
+      properties:
+        suggestions:
+          type: array
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/ZoneSuggestion'
+    PublicCity:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    PublicZone:
+      type: object
+      additionalProperties: false
+      required: [id, name, type]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          $ref: '#/components/schemas/ZoneType'
+    City:
+      type: object
+      additionalProperties: false
+      required: [id, name, countryCode, dpaCode, active]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        countryCode:
+          type: string
+          const: EC
+          description: ISO 3166-1 alpha-2. Ecuador only in the MVP.
+        dpaCode:
+          oneOf:
+            - $ref: '#/components/schemas/CityDpaCode'
+            - type: 'null'
+        active:
+          type: boolean
+    Zone:
+      type: object
+      additionalProperties: false
+      required: [id, cityId, name, type, dpaCode, active]
+      properties:
+        id:
+          type: string
+          format: uuid
+        cityId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          $ref: '#/components/schemas/ZoneType'
+        dpaCode:
+          oneOf:
+            - $ref: '#/components/schemas/ZoneDpaCode'
+            - type: 'null'
+        active:
+          type: boolean
+    CreateCityRequest:
+      type: object
+      additionalProperties: false
+      required: [name, countryCode]
+      properties:
+        name:
+          $ref: '#/components/schemas/LocationName'
+        countryCode:
+          type: string
+          const: EC
+        dpaCode:
+          oneOf:
+            - $ref: '#/components/schemas/CityDpaCode'
+            - type: 'null'
+    UpdateCityRequest:
+      type: object
+      additionalProperties: false
+      required: [name, active]
+      properties:
+        name:
+          $ref: '#/components/schemas/LocationName'
+        active:
+          type: boolean
+    CreateZoneRequest:
+      type: object
+      additionalProperties: false
+      required: [cityId, name, type]
+      properties:
+        cityId:
+          type: string
+          format: uuid
+        name:
+          $ref: '#/components/schemas/LocationName'
+        type:
+          $ref: '#/components/schemas/ZoneType'
+        dpaCode:
+          oneOf:
+            - $ref: '#/components/schemas/ZoneDpaCode'
+            - type: 'null'
+    UpdateZoneRequest:
+      type: object
+      additionalProperties: false
+      required: [name, active]
+      properties:
+        name:
+          $ref: '#/components/schemas/LocationName'
+        active:
+          type: boolean
+    ProblemCode:
+      type: string
+      description: |
+        Stable machine-readable error code. The client shows the Spanish text:
+
+        | Code | Spanish text shown to the user |
+        |---|---|
+        | `INVALID_REQUEST` | «Revisa los datos e intenta de nuevo.» |
+        | `UNAUTHENTICATED` | «Inicia sesión para continuar.» |
+        | `FORBIDDEN` | «No tienes permiso para esta acción.» |
+        | `CAPABILITY_REVOKED` | «Ya no tienes permiso para administrar el catálogo de ubicaciones.» |
+        | `CITY_NOT_FOUND` | «No encontramos esa ciudad.» |
+        | `ZONE_NOT_FOUND` | «No encontramos esa zona.» |
+        | `LOCATION_NAME_TAKEN` | «Ya existe una ciudad o zona con ese nombre.» |
+        | `DPA_CODE_TAKEN` | «Ese código DPA ya está asignado.» |
+      enum:
+        - INVALID_REQUEST
+        - UNAUTHENTICATED
+        - FORBIDDEN
+        - CAPABILITY_REVOKED
+        - CITY_NOT_FOUND
+        - ZONE_NOT_FOUND
+        - LOCATION_NAME_TAKEN
+        - DPA_CODE_TAKEN
+    Problem:
+      type: object
+      description: Problem Details (RFC 9457) with a stable `code` extension.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: URI identifying the problem type.
+        title:
+          type: string
+          description: Short developer-facing summary. Not shown to end users.
+        status:
+          type: integer
+          format: int32
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+          description: Developer-facing explanation of this occurrence. Never contains personal data.
+        instance:
+          type: string
+          format: uri-reference
+        code:
+          $ref: '#/components/schemas/ProblemCode'
+  responses:
+    InvalidRequest:
+      description: '`INVALID_REQUEST`: malformed body or parameters (for example a suggestion text shorter than 2 characters).'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            invalidRequest:
+              value:
+                type: https://playtodoo.com/problems/invalid-request
+                title: Invalid request
+                status: 400
+                detail: '`text` must have at least 2 characters.'
+                code: INVALID_REQUEST
+    Unauthenticated:
+      description: '`UNAUTHENTICATED`: missing or invalid platform token.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            unauthenticated:
+              value:
+                type: https://playtodoo.com/problems/unauthenticated
+                title: Authentication required
+                status: 401
+                code: UNAUTHENTICATED
+    CapabilityForbidden:
+      description: '`FORBIDDEN`: not a platform token. `CAPABILITY_REVOKED`: the operator does not have, or no longer has, `LOCATION_CATALOG_MANAGE`.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            capabilityRevoked:
+              value:
+                type: https://playtodoo.com/problems/capability-revoked
+                title: Capability revoked
+                status: 403
+                code: CAPABILITY_REVOKED
+            forbidden:
+              value:
+                type: https://playtodoo.com/problems/forbidden
+                title: Forbidden
+                status: 403
+                code: FORBIDDEN
+    CityNotFound:
+      description: '`CITY_NOT_FOUND`: no city with this id (public reads: no active city).'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            cityNotFound:
+              value:
+                type: https://playtodoo.com/problems/city-not-found
+                title: City not found
+                status: 404
+                code: CITY_NOT_FOUND
+    ZoneNotFound:
+      description: '`ZONE_NOT_FOUND`: no zone with this id.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            zoneNotFound:
+              value:
+                type: https://playtodoo.com/problems/zone-not-found
+                title: Zone not found
+                status: 404
+                code: ZONE_NOT_FOUND
+    LocationConflict:
+      description: '`LOCATION_NAME_TAKEN`: the name is already used in the country (city) or in the city (zone). `DPA_CODE_TAKEN`: the DPA code is already assigned.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            nameTaken:
+              value:
+                type: https://playtodoo.com/problems/location-name-taken
+                title: Location name taken
+                status: 409
+                code: LOCATION_NAME_TAKEN
+            dpaCodeTaken:
+              value:
+                type: https://playtodoo.com/problems/dpa-code-taken
+                title: DPA code taken
+                status: 409
+                code: DPA_CODE_TAKEN
+  examples:
+    Quito:
+      value:
+        id: 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+        name: Quito
+        countryCode: EC
+        dpaCode: '1701'
+        active: true
+    Inaquito:
+      value:
+        id: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+        cityId: 0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d
+        name: Iñaquito
+        type: URBAN
+        dpaCode: null
+        active: true

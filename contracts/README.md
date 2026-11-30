@@ -7,6 +7,8 @@ OpenAPI 3.1 contracts of the `api`. Clients (`movil`, `app`, `backoffice`) and t
 | `bookings.openapi.yaml` | Bookings | ADR-006 (`docs/adr/ADR-006-prevencion-de-reservas-duplicadas.md`) |
 | `tenancy.openapi.yaml` | Tenancy, Identity and access, Audit | ADR-002, ADR-003, ADR-009 to ADR-013 (`docs/adr/`) |
 | `platform-backoffice.openapi.yaml` | Plans and subscriptions, Identity and access, Support access, Audit, Tenancy (global host, `backoffice`) | ADR-014 to ADR-020; adjusts ADR-011 and ADR-013 (`docs/adr/`) |
+| `public-complexes.openapi.yaml` | Public catalog (search, global host), Complexes and courts (public detail, availability and public profile, tenant host) | ADR-008 (`docs/adr/ADR-008-catalogo-global-de-complejos.md`) |
+| `locations.openapi.yaml` | Locations: cities and zones of Ecuador, public lists and administration by Kuador (global host) | ADR-008 (D12, D19 to D24) |
 
 The platform tenant and access-session operations of `tenancy.openapi.yaml` are `deprecated`: `platform-backoffice.openapi.yaml` replaces them (see `x-replaced-by` on each operation).
 
@@ -62,6 +64,36 @@ curl http://127.0.0.1:4012/complexes/5f1c2a3b-4d5e-4f6a-8b7c-9d0e1f2a3b4c \
 curl -X POST http://127.0.0.1:4012/complexes/5f1c2a3b-4d5e-4f6a-8b7c-9d0e1f2a3b4c/status-changes \
   -H 'Authorization: Bearer dev' -H 'Content-Type: application/json' \
   -H 'Prefer: code=422, example=transitionNotAllowed' -d '{"targetStatus":"ACTIVE","version":3}'
+```
+
+Public complexes mock (search, public detail, availability and public profile; global and tenant
+operations on the same port):
+
+```bash
+cd contracts
+npx --yes @stoplight/prism-cli@5 mock -p 4013 public-complexes.openapi.yaml
+
+curl 'http://127.0.0.1:4013/public/complexes/nearby?lat=-0.18&lon=-78.46'
+curl 'http://127.0.0.1:4013/public/complexes/nearby?lat=-0.18&lon=-78.46' -H 'Prefer: example=expanded'
+curl 'http://127.0.0.1:4013/public/complexes/nearby?lat=-0.18&lon=-78.46' -H 'Prefer: example=empty'
+curl 'http://127.0.0.1:4013/public/courts/6d5c4b3a-2f1e-4d0c-9b8a-7f6e5d4c3b2a/availability?date=2026-12-04'
+curl http://127.0.0.1:4013/public-profile -H 'Authorization: Bearer dev' -H 'Prefer: example=incomplete'
+curl -X DELETE http://127.0.0.1:4013/public-profile/photos/3f2b8c1d-5e6f-4a7b-8c9d-0e1f2a3b4c5d \
+  -H 'Authorization: Bearer dev' -H 'Prefer: code=422'
+```
+
+Locations mock (zone suggestions, chained lists and the backoffice catalog):
+
+```bash
+cd contracts
+npx --yes @stoplight/prism-cli@5 mock -p 4014 locations.openapi.yaml
+
+curl 'http://127.0.0.1:4014/public/locations/zones/suggestions?text=inaq'
+curl 'http://127.0.0.1:4014/public/locations/zones/suggestions?text=xx' -H 'Prefer: example=none'
+curl http://127.0.0.1:4014/public/locations/cities/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/zones
+curl -X PUT http://127.0.0.1:4014/locations/zones/1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f \
+  -H 'Authorization: Bearer dev' -H 'Content-Type: application/json' \
+  -H 'Prefer: code=409, example=nameTaken' -d '{"name":"Iñaquito","active":true}'
 ```
 
 Support views on the complex host use the staff operations of `bookings.openapi.yaml` with
