@@ -19,6 +19,7 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -104,6 +105,7 @@ class PublicProfileApiIT {
             TenantDatabase.admin().sql("DELETE FROM \"%s\".complex_photo".formatted(schema)).update();
             TenantDatabase.admin().sql("DELETE FROM global.complex_catalog WHERE tenant_id = :id::uuid")
                     .param("id", complex.value()).update();
+            deleteStoredPhotosOf(complex);
         }
         quito = idOf("location_city", "1701");
         inaquito = idOf("location_zone", "170112");
@@ -345,6 +347,19 @@ class PublicProfileApiIT {
         }
         try (Stream<Path> files = Files.list(directory)) {
             return files.count();
+        }
+    }
+
+    /** The rows are deleted above; the files of earlier tests must go too, or the counts carry over. */
+    private static void deleteStoredPhotosOf(TenantId complex) throws IOException {
+        Path directory = PHOTO_VOLUME.resolve(complex.value());
+        if (!Files.exists(directory)) {
+            return;
+        }
+        try (Stream<Path> paths = Files.walk(directory)) {
+            for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(path);
+            }
         }
     }
 

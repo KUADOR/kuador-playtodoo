@@ -49,8 +49,13 @@ class PublicProfileChangedAfterCommitIT {
     @Autowired
     private PlatformTransactionManager tenantTransactions;
 
+    private UUID quito;
+    private UUID inaquito;
+
     @BeforeEach
     void startWithoutProfileNorCatalogRow() {
+        quito = idOf("location_city", "1701");
+        inaquito = idOf("location_zone", "170112");
         TenantDatabase.admin().sql("DELETE FROM \"%s\".complex_profile".formatted(TestTenants.schemaOf(A))).update();
         TenantDatabase.admin().sql("DELETE FROM global.complex_catalog WHERE tenant_id = :id::uuid")
                 .param("id", A.value()).update();
@@ -81,10 +86,16 @@ class PublicProfileChangedAfterCommitIT {
         assertThat(TenantScope.call(A, profiles::find)).isEmpty();
     }
 
-    private static ComplexProfile profileNamed(String name) {
+    /** City and zone of the location catalog of V15: the catalog row references them. */
+    private ComplexProfile profileNamed(String name) {
         return new ComplexProfile(name, "Av. Amazonas N34-120", null,
-                new GeoPoint(new BigDecimal("-0.176500"), new BigDecimal("-78.480200")), UUID.randomUUID(),
-                UUID.randomUUID());
+                new GeoPoint(new BigDecimal("-0.176500"), new BigDecimal("-78.480200")), quito, inaquito);
+    }
+
+    private static UUID idOf(String table, String dpaCode) {
+        return TenantDatabase.admin().sql("SELECT id FROM global.%s WHERE dpa_code = :code".formatted(table))
+                .param("code", dpaCode)
+                .query(UUID.class).single();
     }
 
     private static long catalogRows() {

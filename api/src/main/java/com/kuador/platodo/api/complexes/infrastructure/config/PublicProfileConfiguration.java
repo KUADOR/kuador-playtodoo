@@ -92,7 +92,7 @@ class PublicProfileConfiguration {
     }
 
     @Bean
-    PublicPhotos publicPhotos(PhotoRecords records, PhotoStore store) {
+    PublicPhotos storedPublicPhotos(PhotoRecords records, PhotoStore store) {
         return new StoredPublicPhotos(identity, records, store);
     }
 
