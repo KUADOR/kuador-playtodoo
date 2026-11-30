@@ -5,6 +5,7 @@ import {
   OperatorCapabilities,
 } from '../../features/operator-permissions/operator-capabilities-api';
 import { MockComplexesBackend } from './mock-complexes-backend';
+import { MockLocationsBackend } from './mock-locations-backend';
 import { MockPlansBackend } from './mock-plans-backend';
 import { MockRequest, MockResponse, ok, pageOf, problem } from './mock-responses';
 import { MockSupportBackend } from './mock-support-backend';
@@ -31,6 +32,8 @@ const CAPABILITY_DESCRIPTIONS: Record<Capability, string> = {
   SUBSCRIPTION_STATUS_CHANGE: 'Mark expiring, suspend, reactivate and cancel subscriptions.',
   TENANT_DATA_ACCESS:
     'Open support sessions with a reason on active complexes to read and edit their data.',
+  LOCATION_CATALOG_MANAGE:
+    'Add, rename, deactivate and reactivate the cities and zones of the location catalog.',
 };
 const ALL_CAPABILITIES = Object.keys(CAPABILITY_DESCRIPTIONS) as Capability[];
 
@@ -65,13 +68,15 @@ export class MockPlatformBackend {
   private readonly plans = new MockPlansBackend();
   private readonly complexes = new MockComplexesBackend();
   private readonly support = new MockSupportBackend(this.complexes);
+  private readonly locations = new MockLocationsBackend();
 
   handle(request: MockRequest): MockResponse {
     const route = `${request.method} ${request.path}`;
     if (route === 'POST /auth/platform/login') {
       return this.login(request.body);
     }
-    const publicResponse = this.complexes.handlePublic(request);
+    const publicResponse =
+      this.locations.handlePublic(request) ?? this.complexes.handlePublic(request);
     if (publicResponse !== null) {
       return publicResponse;
     }
@@ -94,6 +99,7 @@ export class MockPlatformBackend {
         // Plans first: it owns the full plan catalogue (P10–P12), published reads included.
         return (
           this.support.handlePlatform(request, this.currentUser(user)) ??
+          this.locations.handle(request, this.currentUser(user)) ??
           this.plans.handle(request, user.role === 'SUPER_ADMIN') ??
           this.complexes.handle(request, this.currentUser(user)) ?? { status: 404, body: null }
         );

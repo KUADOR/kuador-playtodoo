@@ -1,0 +1,62 @@
+:host {
+  /* A search box does not need the full content width. */
+  --locations-filter-max-width: 420px;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+.locations__intro,
+.locations__empty {
+  color: var(--color-fg-muted);
+}
+
+.locations__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.locations__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.locations__header h2:focus-visible {
+  outline: var(--border-focus-ring) solid var(--color-focus);
+  outline-offset: var(--border-focus-offset);
+}
+
+.locations__filter {
+  max-width: var(--locations-filter-max-width);
+}
+
+.locations__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.data-table .locations__row--selected {
+  background: var(--color-primary-tint);
+}
+
+@media (max-width: 599px) {
+  .locations__header app-button {
+    width: 100%;
+  }
+
+  .locations__filter {
+    max-width: none;
+  }
+}
