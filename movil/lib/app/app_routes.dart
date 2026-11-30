@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/booking/booking_preview_screen.dart';
+import '../features/complex_search/complex_search_preview_screen.dart';
 import '../features/design_catalog/design_catalog_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/tenant/tenant_entry_screen.dart';
@@ -13,11 +14,12 @@ abstract final class AppRoutes {
   static const String bookingPreview = '/booking-preview';
   static const String tenantPreview = '/tenant-preview';
   static const String tenantEntry = '/tenant-entry';
+  static const String complexSearchPreview = '/complex-search-preview';
 }
 
-/// Named routes of the app. The design catalog and the previews against the
-/// contract mocks (booking flow and complex states) and the entry to a complex
-/// of the real api by its subdomain only exist when
+/// Named routes of the app. The design catalog, the previews against the
+/// contract mocks (booking flow, complex states and search of complexes) and
+/// the entry to a complex of the real api by its subdomain only exist when
 /// [enableDesignCatalog] is true, which by default means debug builds.
 Map<String, WidgetBuilder> buildAppRoutes({
   bool enableDesignCatalog = kDebugMode,
@@ -33,5 +35,7 @@ Map<String, WidgetBuilder> buildAppRoutes({
       AppRoutes.tenantPreview: (_) => const TenantPreviewScreen(),
     if (enableDesignCatalog)
       AppRoutes.tenantEntry: (_) => const TenantEntryScreen(),
+    if (enableDesignCatalog)
+      AppRoutes.complexSearchPreview: (_) => const ComplexSearchPreviewScreen(),
   };
 }
