@@ -16,16 +16,14 @@ import com.kuador.platodo.api.complexes.application.port.out.PublicProfiles;
 import com.kuador.platodo.api.complexes.application.port.out.ResolvedComplex;
 import com.kuador.platodo.api.complexes.infrastructure.bookings.BookingsCourtOccupancy;
 import com.kuador.platodo.api.complexes.infrastructure.failclosed.UnconfiguredPublicCourts;
-import com.kuador.platodo.api.complexes.infrastructure.failclosed.UnsavedPublicProfiles;
-import com.kuador.platodo.api.complexes.infrastructure.failclosed.UnstoredPublicPhotos;
 import com.kuador.platodo.api.complexes.infrastructure.tenancy.TenantDirectoryResolvedComplex;
 import com.kuador.platodo.api.tenancy.application.port.in.TenantDirectory;
 
 /**
- * Public detail, photos and availability of the complex resolved from the subdomain (ADR-008). Courts, profile and
- * photos belong to other tasks: until their module registers a {@link PublicCourts}, {@link PublicProfiles} or
- * {@link PublicPhotos} bean, a fail-closed default shows no court, no profile and no photo, and never invents a
- * schedule. The occupancy always comes from Bookings.
+ * Public detail, photos and availability of the complex resolved from the subdomain (ADR-008). Profile and photos come
+ * from {@link PublicProfileConfiguration}. Courts belong to the module that registers them: until it registers a
+ * {@link PublicCourts} bean, a fail-closed default shows no court and never invents a schedule. The occupancy always
+ * comes from Bookings.
  */
 @Configuration(proxyBeanMethods = false)
 class PublicComplexConfiguration {
@@ -39,13 +37,13 @@ class PublicComplexConfiguration {
     }
 
     @Bean
-    GetPublicComplex getPublicComplex(ObjectProvider<PublicProfiles> profiles) {
-        return new GetPublicComplex(complex, profiles.getIfAvailable(UnsavedPublicProfiles::new), courts);
+    GetPublicComplex getPublicComplex(PublicProfiles profiles) {
+        return new GetPublicComplex(complex, profiles, courts);
     }
 
     @Bean
-    GetPublicComplexPhoto getPublicComplexPhoto(ObjectProvider<PublicPhotos> photos) {
-        return new GetPublicComplexPhoto(complex, photos.getIfAvailable(UnstoredPublicPhotos::new));
+    GetPublicComplexPhoto getPublicComplexPhoto(PublicPhotos photos) {
+        return new GetPublicComplexPhoto(complex, photos);
     }
 
     @Bean

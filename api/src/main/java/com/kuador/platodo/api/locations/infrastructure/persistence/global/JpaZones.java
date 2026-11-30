@@ -38,6 +38,11 @@ public final class JpaZones implements Zones {
     }
 
     @Override
+    public Optional<Zone> find(UUID id) {
+        return Optional.ofNullable(global.find(ZoneEntity.class, id)).map(ZoneEntity::toZone);
+    }
+
+    @Override
     public Optional<Zone> lock(UUID id) {
         return Optional.ofNullable(global.find(ZoneEntity.class, id, LockModeType.PESSIMISTIC_WRITE))
                 .map(ZoneEntity::toZone);
