@@ -13,9 +13,9 @@ import com.kuador.platodo.api.tenancy.domain.TenantStatus;
 
 /**
  * Keeps the global catalog aligned with the lifecycle of each complex (ADR-014): only an {@code ACTIVE} complex is
- * visible, so a suspended or cancelled one disappears for players in the same commit that blocks it, and a purged one
- * loses its row. Runs inside the transaction of the lifecycle change; reads only the global directory, never a tenant
- * schema.
+ * active in the catalog (and visible once its public profile is complete), so a suspended or cancelled one disappears
+ * for players in the same commit that blocks it, and a purged one loses its row. Runs inside the transaction of the
+ * lifecycle change; reads only the global directory, never a tenant schema.
  */
 public final class SyncComplexCatalog {
 
