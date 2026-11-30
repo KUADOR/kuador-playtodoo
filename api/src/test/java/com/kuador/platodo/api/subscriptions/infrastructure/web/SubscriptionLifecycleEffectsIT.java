@@ -83,7 +83,7 @@ class SubscriptionLifecycleEffectsIT {
     /** Prefixes of the operations of the global host (contracts/tenancy.openapi.yaml), never served on a tenant host. */
     private static final List<String> GLOBAL_OPERATIONS = List.of(
             "/api/v1/platform/", "/api/v1/auth/players/", "/api/v1/auth/platform/", "/api/v1/subdomains/",
-            "/api/v1/locations/", "/api/v1/public/locations/");
+            "/api/v1/locations/", "/api/v1/public/locations/", "/api/v1/public/complexes/");
     private static final String SPRING_ERROR_PATH = "/error";
 
     @Autowired
