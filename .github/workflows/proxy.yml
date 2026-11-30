@@ -1,5 +1,6 @@
 # CI of the subdomain proxy (infra/proxy, infra/local). Runs only when they or this workflow change.
-# Checks Caddyfile formatting and runs the routing smoke test against echo upstreams.
+# Checks Caddyfile formatting, runs the routing and rate limit smoke test against echo upstreams and
+# checks that the deployed image builds and understands its Caddyfile.
 name: proxy
 
 on:
@@ -23,12 +24,14 @@ concurrency:
 
 env:
   CADDY_IMAGE: caddy:2.11.9-alpine
+  # Any provider works to check the image; the real one is chosen per environment (infra/proxy/README.md).
+  CHECK_DNS_PROVIDER: cloudflare
 
 jobs:
   proxy:
     name: proxy
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
@@ -44,5 +47,15 @@ jobs:
           docker compose -f infra/local/compose.yaml config --quiet
           docker compose -f infra/proxy/test/compose.yaml config --quiet
 
-      - name: Routing smoke test
+      - name: Routing and rate limit smoke test
         run: infra/proxy/test/smoke.sh
+
+      # Placeholder values only: adapting the Caddyfile contacts nobody and needs no secret.
+      - name: Build the deployed image and adapt its Caddyfile
+        run: |
+          docker build --build-arg "DNS_PROVIDER_MODULE=github.com/caddy-dns/$CHECK_DNS_PROVIDER" -t platodo-proxy infra/proxy
+          docker run --rm \
+            -e PLATODO_ROOT_DOMAIN=example.test -e PLATODO_TRUSTED_PROXIES= \
+            -e PLATODO_API_UPSTREAM=api:8080 -e PLATODO_APP_UPSTREAM=app:80 -e PLATODO_BACKOFFICE_UPSTREAM=backoffice:80 \
+            -e ACME_EMAIL=ops@example.test -e "ACME_DNS_PROVIDER=$CHECK_DNS_PROVIDER" -e ACME_DNS_API_TOKEN=placeholder \
+            platodo-proxy caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile > /dev/null
