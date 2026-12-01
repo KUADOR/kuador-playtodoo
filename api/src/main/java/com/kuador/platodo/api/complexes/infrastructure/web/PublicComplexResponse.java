@@ -43,7 +43,7 @@ record PublicComplexResponse(
                 detail.courts().stream().map(PublicCourtResponse::of).toList());
     }
 
-    private static List<PhotoResponse> photosOf(List<UUID> coverFirst, Function<UUID, String> photoUrl) {
+    static List<PhotoResponse> photosOf(List<UUID> coverFirst, Function<UUID, String> photoUrl) {
         return IntStream.range(0, coverFirst.size())
                 .mapToObj(index -> {
                     UUID id = coverFirst.get(index);

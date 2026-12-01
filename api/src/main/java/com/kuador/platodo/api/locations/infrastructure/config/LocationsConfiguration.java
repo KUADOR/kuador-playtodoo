@@ -13,8 +13,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.kuador.platodo.api.identity.application.port.in.CapabilityGuard;
 import com.kuador.platodo.api.locations.application.ListPublicLocations;
+import com.kuador.platodo.api.locations.application.LookUpLocations;
 import com.kuador.platodo.api.locations.application.ManageCities;
 import com.kuador.platodo.api.locations.application.ManageZones;
+import com.kuador.platodo.api.locations.application.port.in.LocationLookup;
 import com.kuador.platodo.api.locations.application.port.out.Cities;
 import com.kuador.platodo.api.locations.application.port.out.LocationChanges;
 import com.kuador.platodo.api.locations.application.port.out.Zones;
@@ -61,6 +63,11 @@ class LocationsConfiguration {
     @Bean
     ListPublicLocations listPublicLocations(Cities cities, Zones zones) {
         return new ListPublicLocations(cities, zones);
+    }
+
+    @Bean
+    LocationLookup locationLookup(Cities cities, Zones zones) {
+        return new LookUpLocations(cities, zones);
     }
 
     @Bean
