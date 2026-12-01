@@ -25,7 +25,8 @@ final class TenancyApiPaths {
             SUBDOMAINS + "/**",
             V1 + "/platform/**",
             V1 + "/locations/**",
-            V1 + "/public/locations/**");
+            V1 + "/public/locations/**",
+            V1 + "/public/complexes/**");
 
     private TenancyApiPaths() {
     }
