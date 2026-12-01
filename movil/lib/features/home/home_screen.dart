@@ -13,6 +13,7 @@ class HomeScreen extends StatelessWidget {
   static const String tenantEntryLabel = 'Entrar a un complejo por subdominio';
   static const String complexDetailLabel =
       'Ver un complejo con datos de prueba';
+  static const String complexSearchLabel = 'Buscar canchas con datos de prueba';
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +37,14 @@ class HomeScreen extends StatelessWidget {
                     onPressed: () =>
                         Navigator.of(context)
                             .pushNamed(AppRoutes.designCatalog),
+                  ),
+                  const SizedBox(height: AppTokens.space3),
+                  AppButton(
+                    label: complexSearchLabel,
+                    variant: AppButtonVariant.secondary,
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .pushNamed(AppRoutes.complexSearchPreview),
                   ),
                   const SizedBox(height: AppTokens.space3),
                   AppButton(
