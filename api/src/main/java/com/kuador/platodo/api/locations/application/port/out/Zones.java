@@ -17,6 +17,8 @@ public interface Zones {
     /** Zones of {@code cityId} ordered by name; only active or only inactive ones when {@code active} is present. */
     List<Zone> ofCity(UUID cityId, Optional<Boolean> active);
 
+    Optional<Zone> find(UUID id);
+
     /** The zone locked until the end of the transaction, so concurrent changes of it are applied one at a time. */
     Optional<Zone> lock(UUID id);
 

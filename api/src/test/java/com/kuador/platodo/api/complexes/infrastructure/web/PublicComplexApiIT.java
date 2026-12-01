@@ -30,6 +30,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.DependsOn;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -63,7 +64,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * «Public complex» operations of contracts/public-complexes.openapi.yaml over HTTP, without a session, with the real
- * tenant resolution, PostgreSQL bookings and test doubles for courts, profile and photos (other tasks provide them).
+ * tenant resolution, PostgreSQL bookings and test doubles for courts (another task provides them), profile and photos.
  * Covers criteria 12, 14, 15 and 17 of PLATODO-97 and the answer of a complex that is not active.
  */
 @SpringBootTest
@@ -101,12 +102,16 @@ class PublicComplexApiIT {
             return new StubPublicCourts();
         }
 
+        /** Replaces the stored profile and photos of PLATODO-143, which {@code PublicProfileApiIT} covers. */
         @Bean
+        @Primary
         StubPublicProfiles publicProfiles() {
             return new StubPublicProfiles();
         }
 
+        /** Replaces the stored profile and photos of PLATODO-143, which {@code PublicProfileApiIT} covers. */
         @Bean
+        @Primary
         StubPublicPhotos publicPhotos() {
             return new StubPublicPhotos();
         }
