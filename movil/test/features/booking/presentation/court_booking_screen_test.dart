@@ -4,6 +4,7 @@ import 'package:playtodoo/features/booking/data/in_memory_bookings_api.dart';
 import 'package:playtodoo/features/booking/domain/player_booking.dart';
 import 'package:playtodoo/features/booking/presentation/booking_text.dart';
 import 'package:playtodoo/features/booking/presentation/court_booking_screen.dart';
+import 'package:playtodoo/features/booking/presentation/occupancy_court_schedule.dart';
 import 'package:playtodoo/features/booking/presentation/pending_booking_screen.dart';
 import 'package:playtodoo/shared/ui/booking_calendar/calendar_slot_tile.dart';
 import 'package:playtodoo/shared/ui/booking_calendar/calendar_text.dart';
@@ -23,21 +24,27 @@ SlotStatus _slotStatus(WidgetTester tester, String start) =>
 Finder get _reserveButton =>
     find.widgetWithText(FilledButton, BookingText.reserve);
 
+CourtBookingScreen _screen(InMemoryBookingsApi api, FakeClock clock) =>
+    CourtBookingScreen(
+      api: api,
+      schedule: OccupancyCourtSchedule(
+        api: api,
+        court: testCourt,
+        timeZone: testTimeZone,
+      ),
+      courtId: testCourt.id,
+      courtName: testCourt.name,
+      slotMinutes: testCourt.slotDurationMinutes,
+      today: testToday,
+      now: clock.call,
+    );
+
 Future<void> _pumpScreen(
   WidgetTester tester,
   InMemoryBookingsApi api,
   FakeClock clock,
 ) async {
-  await pumpPhoneApp(
-    tester,
-    CourtBookingScreen(
-      api: api,
-      court: testCourt,
-      timeZone: testTimeZone,
-      today: testToday,
-      now: clock.call,
-    ),
-  );
+  await pumpPhoneApp(tester, _screen(api, clock));
   await tester.pump(_latency);
 }
 
@@ -62,16 +69,7 @@ void main() {
     tester,
   ) async {
     final api = testApi(clock, latency: _latency);
-    await pumpPhoneApp(
-      tester,
-      CourtBookingScreen(
-        api: api,
-        court: testCourt,
-        timeZone: testTimeZone,
-        today: testToday,
-        now: clock.call,
-      ),
-    );
+    await pumpPhoneApp(tester, _screen(api, clock));
 
     expect(find.bySemanticsLabel(CalendarText.loading), findsOneWidget);
     expect(find.text(BookingText.chooseFreeSlot), findsOneWidget);
