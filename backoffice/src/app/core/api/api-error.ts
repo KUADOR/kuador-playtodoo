@@ -3,8 +3,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 /**
  * `code` of the Problem Details (RFC 9457) answered by the api: `ProblemCode` of
  * contracts/platform-backoffice.openapi.yaml, `INVALID_CREDENTIALS` of the platform login
- * (contracts/tenancy.openapi.yaml) and the staff booking codes of contracts/bookings.openapi.yaml
- * that Kuador support receives on the complex host.
+ * (contracts/tenancy.openapi.yaml), the staff booking codes of contracts/bookings.openapi.yaml
+ * that Kuador support receives on the complex host and the location catalog codes of
+ * contracts/locations.openapi.yaml.
  */
 export type ProblemCode =
   | 'INVALID_REQUEST'
@@ -41,7 +42,11 @@ export type ProblemCode =
   | 'SLOT_HAS_BOOKING'
   | 'INVALID_SLOT'
   | 'COURT_NOT_FOUND'
-  | 'BOOKING_NOT_FOUND';
+  | 'BOOKING_NOT_FOUND'
+  | 'CITY_NOT_FOUND'
+  | 'ZONE_NOT_FOUND'
+  | 'LOCATION_NAME_TAKEN'
+  | 'DPA_CODE_TAKEN';
 
 /** Failures that do not come with a Problem Details body. */
 export type TransportErrorCode = 'NETWORK_ERROR' | 'UNEXPECTED_RESPONSE';

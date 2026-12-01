@@ -1,7 +1,12 @@
-import { AccessRule, SIGNED_IN, SUPER_ADMIN_ONLY } from '../../core/auth/access';
+import {
+  AccessRule,
+  SIGNED_IN,
+  SUPER_ADMIN_ONLY,
+  requiresCapability,
+} from '../../core/auth/access';
 import { APP_PATHS, urlOf } from '../../core/app-paths';
 
-export type NavigationIcon = 'complexes' | 'plans' | 'permissions';
+export type NavigationIcon = 'complexes' | 'plans' | 'locations' | 'permissions';
 
 export interface NavigationItem {
   readonly label: string;
@@ -15,6 +20,12 @@ export interface NavigationItem {
 export const NAVIGATION_ITEMS: readonly NavigationItem[] = [
   { label: 'Complejos', url: urlOf(APP_PATHS.complexes), icon: 'complexes', access: SIGNED_IN },
   { label: 'Planes', url: urlOf(APP_PATHS.plans), icon: 'plans', access: SUPER_ADMIN_ONLY },
+  {
+    label: 'Ubicaciones',
+    url: urlOf(APP_PATHS.locations),
+    icon: 'locations',
+    access: requiresCapability('LOCATION_CATALOG_MANAGE'),
+  },
   {
     label: 'Permisos del operador',
     url: urlOf(APP_PATHS.operatorPermissions),

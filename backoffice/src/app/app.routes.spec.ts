@@ -12,6 +12,7 @@ import {
   PLAN_OPTIONS,
   PLAN_OPTIONS_URL,
   SUPER_ADMIN_USER,
+  TEST_API_BASE_URL,
   pageOf,
   storeAccessToken,
 } from '../testing/platform-fixtures';
@@ -30,6 +31,7 @@ import './features/plans/plan-editor-page/plan-editor-page';
 import './features/plans/plan-fields-page/plan-fields-page';
 import './features/complexes/list/complexes-page';
 import './features/complexes/register/register-complex-page';
+import './features/locations/locations-page';
 
 describe('App routes and guards', () => {
   let harness: RouterTestingHarness;
@@ -79,6 +81,20 @@ describe('App routes and guards', () => {
 
   it('sends a signed-in user away from the login', async () => {
     expect(await navigateAs(SUPER_ADMIN_USER, '/login')).toBe('/complexes');
+  });
+
+  it('keeps «Ubicaciones» from an operator without the location catalog capability (D23)', async () => {
+    expect(await navigateAs(OPERATOR_USER, '/locations')).toBe('/forbidden');
+  });
+
+  it('lets an operator with LOCATION_CATALOG_MANAGE open «Ubicaciones»', async () => {
+    const operator = { ...OPERATOR_USER, capabilities: ['LOCATION_CATALOG_MANAGE' as const] };
+    expect(await navigateAs(operator, '/locations')).toBe('/locations');
+    backend.expectOne(`${TEST_API_BASE_URL}/locations/cities`).flush([]);
+    await settle();
+
+    expect(heading()).toBe('Ubicaciones');
+    expect(document.title).toBe('Ubicaciones · Backoffice de Kuador');
   });
 
   it.each(['/operator-permissions', '/plans', '/plans/new', '/plans/fields', '/plans/some-id'])(
