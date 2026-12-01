@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { DESIGN_CATALOG_PATH, resolveRoute, STAFF_CALENDAR_MOCK_PATH, TENANT_STATE_MOCK_PATH } from './routes'
+import {
+  DESIGN_CATALOG_PATH,
+  PUBLIC_PROFILE_MOCK_PATH,
+  PUBLIC_PROFILE_PHOTOS_MOCK_PATH,
+  resolveRoute,
+  STAFF_CALENDAR_MOCK_PATH,
+  TENANT_STATE_MOCK_PATH,
+} from './routes'
 
 describe('resolveRoute', () => {
   it('opens the design catalog in development', () => {
@@ -18,6 +25,12 @@ describe('resolveRoute', () => {
   it('opens the tenant states on the api mock only in development', () => {
     expect(resolveRoute(TENANT_STATE_MOCK_PATH, true)).toBe('tenant-state-mock')
     expect(resolveRoute(TENANT_STATE_MOCK_PATH, false)).toBe('home')
+  })
+
+  it('opens both tabs of the public profile on the api mock only in development', () => {
+    expect(resolveRoute(PUBLIC_PROFILE_MOCK_PATH, true)).toBe('public-profile-mock')
+    expect(resolveRoute(PUBLIC_PROFILE_PHOTOS_MOCK_PATH, true)).toBe('public-profile-mock')
+    expect(resolveRoute(PUBLIC_PROFILE_MOCK_PATH, false)).toBe('home')
   })
 
   it('falls back to home for other paths', () => {
