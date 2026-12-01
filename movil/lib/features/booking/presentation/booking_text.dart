@@ -15,6 +15,12 @@ abstract final class BookingText {
   static const String reserveRejected =
       'No pudimos reservar este horario. Elige otro.';
 
+  // M4 · horarios de una cancha (PLATODO-97).
+  static const String slotTakenOnRefresh =
+      'Ese horario ya fue reservado. Elige otro disponible.';
+  static const String noFreeSlotsLeft = 'No quedan horarios libres este día.';
+  static const String seeNextDay = 'Ver el día siguiente';
+
   // Pantalla 2 · conflicto.
   static const String slotUnavailable =
       'Ese horario ya no está disponible. Elige otro.';
