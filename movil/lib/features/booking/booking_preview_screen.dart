@@ -4,6 +4,7 @@ import 'data/in_memory_bookings_api.dart';
 import 'domain/bookable_court.dart';
 import 'domain/player_booking.dart';
 import 'presentation/court_booking_screen.dart';
+import 'presentation/occupancy_court_schedule.dart';
 
 /// Debug-only entry to try the player booking flow against the contract mock,
 /// until the app talks to the real `api`.
@@ -73,10 +74,17 @@ class _BookingPreviewScreenState extends State<BookingPreviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    const court = BookingPreviewScreen.sampleCourt;
     return CourtBookingScreen(
       api: _api,
-      court: BookingPreviewScreen.sampleCourt,
-      timeZone: BookingPreviewScreen.sampleTimeZone,
+      schedule: OccupancyCourtSchedule(
+        api: _api,
+        court: court,
+        timeZone: BookingPreviewScreen.sampleTimeZone,
+      ),
+      courtId: court.id,
+      courtName: court.name,
+      slotMinutes: court.slotDurationMinutes,
       today: _today,
       now: _now,
     );
