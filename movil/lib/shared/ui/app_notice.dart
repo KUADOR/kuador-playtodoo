@@ -7,7 +7,7 @@ import 'app_button.dart';
 
 /// Tone of a notice: it sets the border and icon color, and the icon, so the
 /// tone is never told only with color.
-enum AppNoticeTone { warning, error }
+enum AppNoticeTone { info, warning, error }
 
 /// Inline notice (Pantallas · componente 3): icon, optional short title,
 /// message and optional action, on white with a 1.5 px border of the tone
@@ -164,6 +164,7 @@ class _NoticeMessage extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final icon = switch (tone) {
+      AppNoticeTone.info => AppIcons.info,
       AppNoticeTone.warning => AppIcons.warning,
       AppNoticeTone.error => AppIcons.alert,
     };
@@ -192,6 +193,7 @@ class _NoticeMessage extends StatelessWidget {
 Color _toneColor(BuildContext context, AppNoticeTone tone) {
   final colors = context.appColors;
   return switch (tone) {
+    AppNoticeTone.info => Theme.of(context).colorScheme.primary,
     AppNoticeTone.warning => colors.warning,
     AppNoticeTone.error => colors.danger,
   };
