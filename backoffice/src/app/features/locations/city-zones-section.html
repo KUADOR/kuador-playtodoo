@@ -1,0 +1,120 @@
+@let current = zones.state();
+@let currentCity = city();
+<section
+  class="locations__section"
+  aria-labelledby="zones-heading"
+  [attr.aria-busy]="current.status === 'loading'"
+>
+  <div class="locations__header">
+    <h2 #heading id="zones-heading" tabindex="-1">Zonas de {{ currentCity.name }}</h2>
+    <app-button
+      label="Agregar zona"
+      [accessibleLabel]="'Agregar zona a ' + currentCity.name"
+      [disabled]="current.status !== 'ready'"
+      (press)="editing.edit({ kind: 'create-zone', city: currentCity })"
+    />
+  </div>
+
+  @if (!currentCity.active) {
+    <app-alert tone="info">
+      Esta ciudad está inactiva: sus zonas no se ofrecen a complejos ni a jugadores hasta que la
+      actives.
+    </app-alert>
+  }
+  @if (editing.notice(); as message) {
+    <app-alert tone="success" [dismissible]="true" (dismiss)="editing.dismissNotice()">{{
+      message
+    }}</app-alert>
+  }
+  @if (editing.error(); as message) {
+    <app-alert tone="error">{{ message }}</app-alert>
+  }
+
+  @if (current.status === 'loading') {
+    <app-skeleton [rows]="skeletonRows" />
+  } @else if (current.status === 'error') {
+    <app-alert tone="error">
+      {{ current.message }}
+      <app-button alertActions label="Reintentar" variant="secondary" (press)="reload()" />
+    </app-alert>
+  } @else if (current.value.length === 0) {
+    <p class="locations__empty">Esta ciudad todavía no tiene zonas. Agrega la primera.</p>
+  } @else {
+    <app-field
+      class="locations__filter"
+      label="Buscar zona"
+      [value]="filter()"
+      (valueChange)="filter.set($event)"
+    />
+    @if (visibleZones().length === 0) {
+      <p class="locations__empty" role="status">Ninguna zona coincide con «{{ filter() }}».</p>
+    } @else {
+      <table class="data-table">
+        <caption class="visually-hidden">
+          Zonas de
+          {{
+            currentCity.name
+          }}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Zona</th>
+            <th scope="col">Tipo</th>
+            <th scope="col">Código DPA</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (zone of visibleZones(); track zone.id) {
+            <tr>
+              <td data-label="Zona">{{ zone.name }}</td>
+              <td data-label="Tipo">{{ typeLabels[zone.type] }}</td>
+              <td data-label="Código DPA">{{ zone.dpaCode ?? '—' }}</td>
+              <td data-label="Estado">
+                <app-status-badge [status]="zone.active ? activeBadge : inactiveBadge" />
+              </td>
+              <td data-label="Acciones">
+                <span class="locations__actions">
+                  <app-button
+                    label="Renombrar"
+                    variant="text"
+                    [accessibleLabel]="'Renombrar zona ' + zone.name"
+                    (press)="
+                      editing.edit({ kind: 'rename', target: { kind: 'zone', location: zone } })
+                    "
+                  />
+                  <app-button
+                    variant="text"
+                    [label]="zone.active ? 'Desactivar' : 'Activar'"
+                    [accessibleLabel]="
+                      (zone.active ? 'Desactivar' : 'Activar') + ' zona ' + zone.name
+                    "
+                    (press)="editing.toggleActive({ kind: 'zone', location: zone })"
+                  />
+                </span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  }
+</section>
+
+@if (editing.form(); as form) {
+  <app-location-form-dialog
+    [form]="form"
+    (saved)="editing.onSaved($event)"
+    (gone)="editing.onGone($event)"
+    (closeRequest)="editing.close()"
+  />
+}
+@if (editing.activation(); as target) {
+  <app-activation-dialog
+    [target]="target"
+    (changed)="editing.onActivationChanged($event)"
+    (gone)="editing.onGone($event)"
+    (closeRequest)="editing.close()"
+  />
+}

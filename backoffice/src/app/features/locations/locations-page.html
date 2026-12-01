@@ -1,0 +1,126 @@
+@let current = cities.state();
+<h1>Ubicaciones</h1>
+<p class="locations__intro">
+  Ciudades (cantones) y zonas (parroquias urbanas y rurales) de Ecuador que los complejos eligen en
+  su perfil público y los jugadores usan para buscar. No se eliminan: se desactivan.
+</p>
+
+<section
+  class="locations__section"
+  aria-labelledby="cities-heading"
+  [attr.aria-busy]="current.status === 'loading'"
+>
+  <div class="locations__header">
+    <h2 id="cities-heading">Ciudades</h2>
+    <app-button
+      label="Agregar ciudad"
+      [disabled]="current.status !== 'ready'"
+      (press)="editing.edit({ kind: 'create-city' })"
+    />
+  </div>
+
+  @if (editing.notice(); as message) {
+    <app-alert tone="success" [dismissible]="true" (dismiss)="editing.dismissNotice()">{{
+      message
+    }}</app-alert>
+  }
+  @if (editing.error(); as message) {
+    <app-alert tone="error">{{ message }}</app-alert>
+  }
+
+  @if (current.status === 'loading') {
+    <app-skeleton [rows]="skeletonRows" />
+  } @else if (current.status === 'error') {
+    <app-alert tone="error">
+      {{ current.message }}
+      <app-button alertActions label="Reintentar" variant="secondary" (press)="reload()" />
+    </app-alert>
+  } @else if (current.value.length === 0) {
+    <p class="locations__empty">Todavía no hay ciudades. Agrega la primera.</p>
+  } @else {
+    <app-field
+      class="locations__filter"
+      label="Buscar ciudad"
+      [value]="filter()"
+      (valueChange)="filter.set($event)"
+    />
+    @if (visibleCities().length === 0) {
+      <p class="locations__empty" role="status">Ninguna ciudad coincide con «{{ filter() }}».</p>
+    } @else {
+      <table class="data-table">
+        <caption class="visually-hidden">
+          Ciudades
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Ciudad</th>
+            <th scope="col">Código DPA</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (city of visibleCities(); track city.id) {
+            <tr
+              [class.locations__row--selected]="city.id === selectedCityId()"
+              [attr.aria-current]="city.id === selectedCityId() || null"
+            >
+              <td data-label="Ciudad">{{ city.name }}</td>
+              <td data-label="Código DPA">{{ city.dpaCode ?? '—' }}</td>
+              <td data-label="Estado">
+                <app-status-badge [status]="city.active ? activeBadge : inactiveBadge" />
+              </td>
+              <td data-label="Acciones">
+                <span class="locations__actions">
+                  <app-button
+                    label="Ver zonas"
+                    variant="text"
+                    [accessibleLabel]="'Ver zonas de ' + city.name"
+                    (press)="showZones(city)"
+                  />
+                  <app-button
+                    label="Renombrar"
+                    variant="text"
+                    [accessibleLabel]="'Renombrar ciudad ' + city.name"
+                    (press)="
+                      editing.edit({ kind: 'rename', target: { kind: 'city', location: city } })
+                    "
+                  />
+                  <app-button
+                    variant="text"
+                    [label]="city.active ? 'Desactivar' : 'Activar'"
+                    [accessibleLabel]="
+                      (city.active ? 'Desactivar' : 'Activar') + ' ciudad ' + city.name
+                    "
+                    (press)="editing.toggleActive({ kind: 'city', location: city })"
+                  />
+                </span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  }
+</section>
+
+@if (selectedCity(); as city) {
+  <app-city-zones-section [city]="city" />
+}
+
+@if (editing.form(); as form) {
+  <app-location-form-dialog
+    [form]="form"
+    (saved)="editing.onSaved($event)"
+    (gone)="editing.onGone($event)"
+    (closeRequest)="editing.close()"
+  />
+}
+@if (editing.activation(); as target) {
+  <app-activation-dialog
+    [target]="target"
+    (changed)="editing.onActivationChanged($event)"
+    (gone)="editing.onGone($event)"
+    (closeRequest)="editing.close()"
+  />
+}
