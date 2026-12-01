@@ -116,7 +116,7 @@ class PlatformRolesAndCapabilitiesIT {
                 .andExpect(jsonPath("$.role").value("SUPER_ADMIN"))
                 .andExpect(jsonPath("$.capabilities").value(contains(
                         "COMPLEX_CREATE", "SUBSCRIPTION_PAYMENT_RECORD", "SUBSCRIPTION_STATUS_CHANGE",
-                        "TENANT_DATA_ACCESS")));
+                        "TENANT_DATA_ACCESS", "LOCATION_CATALOG_MANAGE")));
         onGlobalHost(get(ME), operatorToken)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("OPERATOR"))
