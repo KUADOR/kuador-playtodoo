@@ -6,7 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 
 /**
- * Problem Details of the «Public complex» operations ({@code ProblemCode} of
+ * Problem Details of the «Public complex» and «Search» operations ({@code ProblemCode} of
  * {@code contracts/public-complexes.openapi.yaml}). Title and detail are developer-facing; clients map {@code code} to
  * the Spanish text shown to people. {@code TENANT_UNAVAILABLE} is the same problem the tenant state answers.
  */
@@ -18,6 +18,8 @@ enum PublicComplexProblem {
             "No active court with this id in this complex."),
     PHOTO_NOT_FOUND(HttpStatus.NOT_FOUND, "photo-not-found", "Photo not found",
             "No photo with this id in this complex."),
+    ZONE_NOT_FOUND(HttpStatus.NOT_FOUND, "zone-not-found", "Zone not found",
+            "No active zone with this id."),
     INVALID_REQUEST(HttpStatus.BAD_REQUEST, "invalid-request", "Invalid request",
             "Malformed body or parameters.");
 
@@ -37,7 +39,12 @@ enum PublicComplexProblem {
     }
 
     ProblemDetail toProblem() {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        return toProblem(detail);
+    }
+
+    /** @param occurrenceDetail developer-facing explanation of this occurrence, without personal data */
+    ProblemDetail toProblem(String occurrenceDetail) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, occurrenceDetail);
         problem.setType(type);
         problem.setTitle(title);
         problem.setProperty(CODE, name());
