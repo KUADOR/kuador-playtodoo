@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import com.kuador.platodo.api.complexes.application.GetPublicComplex;
 import com.kuador.platodo.api.complexes.application.GetPublicComplexPhoto;
@@ -44,7 +43,7 @@ class PublicComplexController {
 
     @GetMapping(PublicComplexPaths.COMPLEX)
     PublicComplexResponse complex() {
-        return PublicComplexResponse.of(getPublicComplex.detail(), PublicComplexController::photoUrl);
+        return PublicComplexResponse.of(getPublicComplex.detail(), PhotoLinks::onCurrentHost);
     }
 
     @GetMapping(PublicComplexPaths.PHOTO)
@@ -60,13 +59,5 @@ class PublicComplexController {
     CourtAvailabilityResponse availability(@PathVariable UUID courtId,
             @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate date) {
         return CourtAvailabilityResponse.of(getPublicCourtAvailability.on(courtId, date));
-    }
-
-    /** On the host of the request, so the URL names the complex it belongs to. */
-    private static String photoUrl(UUID photoId) {
-        return ServletUriComponentsBuilder.fromCurrentContextPath()
-                .path(PublicComplexPaths.PHOTO)
-                .buildAndExpand(photoId)
-                .toUriString();
     }
 }
