@@ -14,6 +14,9 @@
 #
 # reverse_proxy keeps the original Host and sets X-Forwarded-For, X-Forwarded-Proto and
 # X-Forwarded-Host, replacing the client's values unless the request comes from trusted_proxies.
+# The api also gets X-Forwarded-Port: without it, it takes the default port of the scheme as its own, so on any
+# other port (the local proxy) a same-origin browser request with an Origin header, such as the staff sign in of
+# `app`, looks cross-origin and the CORS check rejects it (PLATODO-149).
 #
 # Public endpoints (no session) are rate limited per client address on every host before they reach the
 # api; beyond the limit the proxy answers 429 with Retry-After. Needs the rate limit module that
@@ -43,7 +46,9 @@
 
 	@platform_api host api.{$PLATODO_ROOT_DOMAIN}
 	handle @platform_api {
-		reverse_proxy {$PLATODO_API_UPSTREAM}
+		reverse_proxy {$PLATODO_API_UPSTREAM} {
+			header_up X-Forwarded-Port {http.request.port}
+		}
 	}
 
 	@backoffice host admin.{$PLATODO_ROOT_DOMAIN}
@@ -59,7 +64,9 @@
 	handle {
 		@tenant_api path /api /api/*
 		handle @tenant_api {
-			reverse_proxy {$PLATODO_API_UPSTREAM}
+			reverse_proxy {$PLATODO_API_UPSTREAM} {
+				header_up X-Forwarded-Port {http.request.port}
+			}
 		}
 		handle {
 			reverse_proxy {$PLATODO_APP_UPSTREAM}

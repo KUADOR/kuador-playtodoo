@@ -8,9 +8,14 @@ import '../features/design_catalog/design_catalog_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/tenant/tenant_entry_screen.dart';
 import '../features/tenant/tenant_preview_screen.dart';
+import 'player_search.dart';
 
 abstract final class AppRoutes {
+  /// «Cerca de ti» on the real api: the start of the app.
   static const String home = '/';
+
+  /// Menu of the debug tools, where debug builds start.
+  static const String developerMenu = '/developer-menu';
   static const String complexDetailPreview = '/complex-detail-preview';
   static const String designCatalog = '/design-catalog';
   static const String bookingPreview = '/booking-preview';
@@ -19,16 +24,17 @@ abstract final class AppRoutes {
   static const String complexSearchPreview = '/complex-search-preview';
 }
 
-/// Named routes of the app. The design catalog, the previews against the
-/// contract mocks (booking flow, complex states and search of complexes) and
-/// the entry to a complex of the real api by its subdomain only exist when
+/// Named routes of the app. The player starts on «Cerca de ti» against the
+/// real api. The developer menu, the design catalog, the previews against
+/// the contract mocks (booking flow, complex states, search and detail of
+/// complexes) and the entry to a complex by its subdomain only exist when
 /// [enableDesignCatalog] is true, which by default means debug builds.
 Map<String, WidgetBuilder> buildAppRoutes({
   bool enableDesignCatalog = kDebugMode,
 }) {
   return {
-    AppRoutes.home: (_) =>
-        HomeScreen(showDesignCatalogLink: enableDesignCatalog),
+    AppRoutes.home: (_) => PlayerSearch.live(),
+    if (enableDesignCatalog) AppRoutes.developerMenu: (_) => const HomeScreen(),
     if (enableDesignCatalog)
       AppRoutes.complexDetailPreview: (_) => const ComplexDetailPreviewScreen(),
     if (enableDesignCatalog)

@@ -1,0 +1,28 @@
+/* Sign in of the staff: one column, mobile first, capped like the state screens of the complex. */
+.page {
+  /* Same card width as the state screens of the complex (Pantallas PLATODO-26); there is no size token for it. */
+  --sign-in-max-width: 480px;
+
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: var(--space-6) var(--space-4);
+  background: var(--color-surface-alt);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: var(--sign-in-max-width);
+}
+
+.title {
+  margin: 0;
+}
+
+.intro {
+  margin: 0;
+}

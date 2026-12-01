@@ -9,8 +9,8 @@ import type { ProfileTab } from '../../public-profile/screens/PublicProfilePage'
 import { PUBLIC_PROFILE_MOCK_PATH, PUBLIC_PROFILE_PHOTOS_MOCK_PATH } from '../../app/routes'
 
 // Development-only composition of «Perfil público» against the mocks of contracts/public-complexes.openapi.yaml
-// and contracts/locations.openapi.yaml, until the complex web has its navigation and staff session
-// (PLATODO-149). Cities and zones are the samples of the contract, not the INEC catalog.
+// and contracts/locations.openapi.yaml, to see its states without an api. The real section lives at
+// /public-profile (PublicProfileRoute). Cities and zones are the samples of the contract, not the INEC catalog.
 // `?solo-lectura` shows the screens as a role that may read but not edit; `?falla-subida` makes every
 // upload fail.
 

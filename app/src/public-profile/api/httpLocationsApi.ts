@@ -8,7 +8,7 @@ const CITIES_PATH = '/public/locations/cities'
  * the complex) and need no session, so no credentials are sent.
  */
 export function createHttpLocationsApi(globalApiBaseUrl: string, fetchFn: typeof fetch = fetch): LocationsApi {
-  const send = createHttpClient(globalApiBaseUrl, fetchFn, 'omit')
+  const send = createHttpClient(globalApiBaseUrl, fetchFn)
   return {
     listCities: () => send<City[]>(CITIES_PATH),
     listZones: (cityId) => send<Zone[]>(`${CITIES_PATH}/${encodeURIComponent(cityId)}/zones`),
