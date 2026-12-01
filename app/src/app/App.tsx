@@ -9,6 +9,7 @@ import { HomePage } from './HomePage'
 const DesignCatalog = import.meta.env.DEV ? lazy(() => import('../dev/design/DesignCatalog')) : null
 const StaffCalendarMock = import.meta.env.DEV ? lazy(() => import('../dev/staff-calendar/StaffCalendarMock')) : null
 const TenantStateMock = import.meta.env.DEV ? lazy(() => import('../dev/tenant-state/TenantStateMock')) : null
+const PublicProfileMock = import.meta.env.DEV ? lazy(() => import('../dev/public-profile/PublicProfileMock')) : null
 
 const tenantApi = createHttpTenantApi()
 
@@ -18,6 +19,7 @@ export function App() {
     (route === 'design-catalog' && DesignCatalog) ||
     (route === 'staff-calendar-mock' && StaffCalendarMock) ||
     (route === 'tenant-state-mock' && TenantStateMock) ||
+    (route === 'public-profile-mock' && PublicProfileMock) ||
     null
 
   if (DevelopmentScreen) {
