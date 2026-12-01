@@ -13,7 +13,8 @@ public enum Capability {
     COMPLEX_CREATE("Register complexes and retry their provisioning."),
     SUBSCRIPTION_PAYMENT_RECORD("Record subscription payments."),
     SUBSCRIPTION_STATUS_CHANGE("Mark expiring, suspend, reactivate and cancel subscriptions."),
-    TENANT_DATA_ACCESS("Open support sessions with a reason on active complexes to read and edit their data.");
+    TENANT_DATA_ACCESS("Open support sessions with a reason on active complexes to read and edit their data."),
+    LOCATION_CATALOG_MANAGE("Add, rename, deactivate and reactivate the cities and zones of the location catalog.");
 
     private final String description;
 

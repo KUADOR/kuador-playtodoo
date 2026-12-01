@@ -23,7 +23,10 @@ final class TenancyApiPaths {
             V1 + "/auth/players/**",
             V1 + "/auth/platform/**",
             SUBDOMAINS + "/**",
-            V1 + "/platform/**");
+            V1 + "/platform/**",
+            V1 + "/locations/**",
+            V1 + "/public/locations/**",
+            V1 + "/public/complexes/**");
 
     private TenancyApiPaths() {
     }

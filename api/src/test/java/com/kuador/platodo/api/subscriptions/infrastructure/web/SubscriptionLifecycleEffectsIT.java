@@ -82,7 +82,8 @@ class SubscriptionLifecycleEffectsIT {
     private static final String STATUS_CHANGE = "SUBSCRIPTION_STATUS_CHANGE";
     /** Prefixes of the operations of the global host (contracts/tenancy.openapi.yaml), never served on a tenant host. */
     private static final List<String> GLOBAL_OPERATIONS = List.of(
-            "/api/v1/platform/", "/api/v1/auth/players/", "/api/v1/auth/platform/", "/api/v1/subdomains/");
+            "/api/v1/platform/", "/api/v1/auth/players/", "/api/v1/auth/platform/", "/api/v1/subdomains/",
+            "/api/v1/locations/", "/api/v1/public/locations/", "/api/v1/public/complexes/");
     private static final String SPRING_ERROR_PATH = "/error";
 
     @Autowired
@@ -118,7 +119,7 @@ class SubscriptionLifecycleEffectsIT {
     @Test
     void suspendingBlocksEveryTenantEndpointAndStartsTheRetention() throws Exception {
         Complex complex = registeredComplex("suspend");
-        assertThat(catalogVisibilityOf(complex)).isTrue();
+        assertThat(activeInCatalog(complex)).isTrue();
         String staffToken = complex.staffToken();
         String playerToken = api.playerToken();
 
@@ -133,7 +134,7 @@ class SubscriptionLifecycleEffectsIT {
         assertThat(suspendedAt).isEqualTo(Instant.parse(suspended.get("subscription").get("statusSince").asString()));
         assertThat(Instant.parse(suspended.get("purgeDueAt").asString()))
                 .isEqualTo(suspendedAt.plus(Duration.ofDays(DEFAULT_RETENTION_DAYS)));
-        assertThat(catalogVisibilityOf(complex)).isFalse();
+        assertThat(activeInCatalog(complex)).isFalse();
         assertThat(blockedTenantRoutes(complex, staffToken)).containsAll(appAndMovilRoutes());
         assertThat(blockedTenantRoutes(complex, playerToken)).containsAll(appAndMovilRoutes());
         assertThat(statusEventsOf(complex)).singleElement().satisfies(changed -> {
@@ -159,7 +160,7 @@ class SubscriptionLifecycleEffectsIT {
                 .isEqualTo(archivedAt.plus(Duration.ofDays(DEFAULT_RETENTION_DAYS)));
         expectProblem(api.tenantState(complex.subdomain()), 403, "TENANT_UNAVAILABLE");
         expectProblem(staffLogin(complex), 403, "TENANT_UNAVAILABLE");
-        assertThat(catalogVisibilityOf(complex)).isFalse();
+        assertThat(activeInCatalog(complex)).isFalse();
     }
 
     @Test
@@ -199,7 +200,7 @@ class SubscriptionLifecycleEffectsIT {
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].inactive").value(false));
         api.tenantState(complex.subdomain()).andExpect(status().isOk());
-        assertThat(catalogVisibilityOf(complex)).isTrue();
+        assertThat(activeInCatalog(complex)).isTrue();
         assertThat(statusEventsOf(complex).stream().map(TenantStatusChanged::status))
                 .containsExactly(TenantStatus.SUSPENDED, TenantStatus.ACTIVE);
     }
@@ -307,7 +308,7 @@ class SubscriptionLifecycleEffectsIT {
         assertThatThrownBy(() -> api.changeStatus(superAdminToken, complex.id(), "SUSPENDED", REGISTERED_VERSION))
                 .rootCause().hasMessage(FailingCatalog.FAILURE);
 
-        assertThat(catalogVisibilityOf(complex)).isTrue();
+        assertThat(activeInCatalog(complex)).isTrue();
 
         api.detail(superAdminToken, complex.id())
                 .andExpect(jsonPath("$.subscription.status").value("ACTIVE"))
@@ -338,8 +339,8 @@ class SubscriptionLifecycleEffectsIT {
                 .andExpect(jsonPath("$[0].inactive").value(false));
         expectProblem(api.tenantState(suspended.subdomain()), 403, "TENANT_UNAVAILABLE");
         assertThat(statusEventsOf(untouched)).isEmpty();
-        assertThat(catalogVisibilityOf(untouched)).isTrue();
-        assertThat(catalogVisibilityOf(suspended)).isFalse();
+        assertThat(activeInCatalog(untouched)).isTrue();
+        assertThat(activeInCatalog(suspended)).isFalse();
     }
 
     /**
@@ -444,9 +445,12 @@ class SubscriptionLifecycleEffectsIT {
                 .toList();
     }
 
-    /** Whether the complex is visible in the global catalog; fails if it has no catalog row. */
-    private static boolean catalogVisibilityOf(Complex complex) {
-        return TenantDatabase.admin().sql("SELECT visible FROM global.complex_catalog WHERE tenant_id = :id::uuid")
+    /**
+     * Whether the complex is active in the global catalog; fails if it has no catalog row. Being visible to players
+     * also needs a complete public profile (ADR-008, D13), which these complexes do not have.
+     */
+    private static boolean activeInCatalog(Complex complex) {
+        return TenantDatabase.admin().sql("SELECT active FROM global.complex_catalog WHERE tenant_id = :id::uuid")
                 .param("id", complex.id())
                 .query(Boolean.class)
                 .single();
