@@ -1,0 +1,20 @@
+/* Top navigation of the complex web, mobile first: the links wrap on narrow screens. */
+.bar {
+  border-block-end: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: var(--size-content-max);
+  margin: 0 auto;
+  padding: var(--space-2) var(--space-4);
+  list-style: none;
+}
+
+.end {
+  margin-inline-start: auto;
+}

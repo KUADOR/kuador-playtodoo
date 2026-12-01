@@ -4,7 +4,25 @@ export const TENANT_STATE_MOCK_PATH = '/dev/tenant-state'
 export const PUBLIC_PROFILE_MOCK_PATH = '/dev/public-profile'
 export const PUBLIC_PROFILE_PHOTOS_MOCK_PATH = '/dev/public-profile/photos'
 
-export type Route = 'home' | 'design-catalog' | 'staff-calendar-mock' | 'tenant-state-mock' | 'public-profile-mock'
+export const HOME_PATH = '/'
+export const SIGN_IN_PATH = '/sign-in'
+export const PUBLIC_PROFILE_PATH = '/public-profile'
+export const PUBLIC_PROFILE_PHOTOS_PATH = '/public-profile/photos'
+
+export type Route =
+  | 'home'
+  | 'sign-in'
+  | 'public-profile'
+  | 'design-catalog'
+  | 'staff-calendar-mock'
+  | 'tenant-state-mock'
+  | 'public-profile-mock'
+
+const ROUTES: Record<string, Route> = {
+  [SIGN_IN_PATH]: 'sign-in',
+  [PUBLIC_PROFILE_PATH]: 'public-profile',
+  [PUBLIC_PROFILE_PHOTOS_PATH]: 'public-profile',
+}
 
 const DEVELOPMENT_ROUTES: Record<string, Route> = {
   [DESIGN_CATALOG_PATH]: 'design-catalog',
@@ -15,10 +33,10 @@ const DEVELOPMENT_ROUTES: Record<string, Route> = {
 }
 
 /**
- * The design catalog and the screens on the api mocks only exist in development builds. The staff
- * calendar is served for real once the courts contract and authentication exist (PLATODO-36); the public
- * profile, once the complex web has its navigation and staff session (PLATODO-149).
+ * The sign in of the staff and «Perfil público» are served for real on the api (PLATODO-149). The design catalog
+ * and the screens on the api mocks only exist in development builds; the staff calendar is served for real once
+ * the courts contract exists. Any other path is the start page of the complex.
  */
 export function resolveRoute(pathname: string, isDevelopment: boolean): Route {
-  return (isDevelopment && DEVELOPMENT_ROUTES[pathname]) || 'home'
+  return ROUTES[pathname] ?? (isDevelopment ? DEVELOPMENT_ROUTES[pathname] : undefined) ?? 'home'
 }

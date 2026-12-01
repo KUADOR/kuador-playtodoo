@@ -2,6 +2,7 @@ import { PublicProfileApiError } from './publicProfileApi'
 import type { PublicProfileProblemCode } from './publicProfileApi'
 
 const ACCEPT = 'application/json, application/problem+json'
+const UNAUTHORIZED = 401
 
 interface ProblemBody {
   code?: PublicProfileProblemCode
@@ -17,22 +18,33 @@ export interface JsonRequest {
 
 export type HttpClient = <T>(path: string, request?: JsonRequest) => Promise<T>
 
+/** The staff session of the complex, sent as a bearer token (`contracts/tenancy.openapi.yaml`). */
+export interface BearerAuth {
+  /** Token of the current session, or null when nobody is signed in. */
+  accessToken(): string | null
+  /** The api rejected the token (`401`): the session expired or was revoked. */
+  onUnauthenticated(): void
+}
+
 /**
- * `fetch` wrapper shared by the adapters of this module: sends the session cookie of the complex, maps
- * Problem Details to `PublicProfileApiError` and returns `undefined` for `204 No Content`.
+ * `fetch` wrapper shared by the adapters of this module: sends the bearer token when there is `auth` (never
+ * cookies), maps Problem Details to `PublicProfileApiError` and returns `undefined` for `204 No Content`.
  */
-export function createHttpClient(baseUrl: string, fetchFn: typeof fetch, credentials: RequestCredentials): HttpClient {
+export function createHttpClient(baseUrl: string, fetchFn: typeof fetch, auth?: BearerAuth): HttpClient {
   return async function send<T>(path: string, { method = 'GET', json, formData }: JsonRequest = {}): Promise<T> {
     const headers: Record<string, string> = { Accept: ACCEPT }
     if (json !== undefined) headers['Content-Type'] = 'application/json'
+    const accessToken = auth?.accessToken()
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`
     const body = json !== undefined ? JSON.stringify(json) : formData
 
     let response: Response
     try {
-      response = await fetchFn(`${baseUrl}${path}`, { method, headers, body, credentials })
+      response = await fetchFn(`${baseUrl}${path}`, { method, headers, body, credentials: 'omit' })
     } catch (cause) {
       throw new PublicProfileApiError('NETWORK_ERROR', `Request to ${path} failed: ${String(cause)}`)
     }
+    if (response.status === UNAUTHORIZED) auth?.onUnauthenticated()
     if (!response.ok) throw await toApiError(response, path)
     if (response.status === 204) return undefined as T
     const parsed = await readJson<T>(response)

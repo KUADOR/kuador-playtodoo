@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   DESIGN_CATALOG_PATH,
   PUBLIC_PROFILE_MOCK_PATH,
+  PUBLIC_PROFILE_PATH,
   PUBLIC_PROFILE_PHOTOS_MOCK_PATH,
+  PUBLIC_PROFILE_PHOTOS_PATH,
   resolveRoute,
+  SIGN_IN_PATH,
   STAFF_CALENDAR_MOCK_PATH,
   TENANT_STATE_MOCK_PATH,
 } from './routes'
@@ -35,5 +38,18 @@ describe('resolveRoute', () => {
 
   it('falls back to home for other paths', () => {
     expect(resolveRoute('/', true)).toBe('home')
+  })
+
+  it('serves the sign in and both tabs of the public profile in every build', () => {
+    for (const isDevelopment of [true, false]) {
+      expect(resolveRoute(SIGN_IN_PATH, isDevelopment)).toBe('sign-in')
+      expect(resolveRoute(PUBLIC_PROFILE_PATH, isDevelopment)).toBe('public-profile')
+      expect(resolveRoute(PUBLIC_PROFILE_PHOTOS_PATH, isDevelopment)).toBe('public-profile')
+    }
+  })
+
+  it('opens the start page for any other path', () => {
+    expect(resolveRoute('/unknown', false)).toBe('home')
+    expect(resolveRoute('/unknown', true)).toBe('home')
   })
 })

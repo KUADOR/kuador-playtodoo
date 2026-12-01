@@ -1,3 +1,4 @@
+import { waitFor } from '@testing-library/react'
 import { vi } from 'vitest'
 import type { GeoPoint, NudgeDirection } from '../model/geoPoint'
 import type { MapView, MapViewFactory, MapViewOptions } from '../map/mapView'
@@ -39,6 +40,14 @@ export function createFakeMap() {
     factory,
     view,
     options: current,
+    /**
+     * Resolves once the page created the map. It is created in an effect after the form shows, so a test that
+     * talks to the map right after finding the form waits for this first.
+     */
+    created: () =>
+      waitFor(() => {
+        if (!options) throw new Error('The map was not created yet')
+      }),
     /** Like a click or tap on the map: only an editable map picks the point. */
     click: (point: GeoPoint) => current().editable && current().onPick(point),
     loadTiles: () => current().onTilesLoaded(),

@@ -106,6 +106,7 @@ describe('PublicProfilePage · Datos y ubicación (W1)', () => {
   it('places the point with a click, without a pointer from the center, and nudges it', async () => {
     const { user, map } = renderPage()
     await screen.findByRole('textbox', { name: 'Dirección exacta' })
+    await map.created()
 
     act(() => map.click({ latitude: -0.1765, longitude: -78.4802 }))
     expect(screen.getByText('Punto: -0.176500, -78.480200')).toBeInTheDocument()
@@ -189,6 +190,7 @@ describe('PublicProfilePage · Datos y ubicación (W1)', () => {
     const api = createInMemoryPublicProfileApi({ cities: CITIES, profile: { name: 'Canchas El Sol', latitude: -0.1765, longitude: -78.4802 } })
     const { user, map } = renderPage({ api })
     await screen.findByRole('textbox', { name: 'Nombre del complejo' })
+    await map.created()
 
     act(() => map.failTiles())
     expect(screen.getByRole('alert')).toHaveTextContent('No pudimos cargar el mapa.')
@@ -206,6 +208,7 @@ describe('PublicProfilePage · Datos y ubicación (W1)', () => {
     expect(screen.getByRole('textbox', { name: 'Nombre del complejo' })).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Guardar cambios' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Colocar en el centro del mapa' })).not.toBeInTheDocument()
+    await map.created()
     expect(map.options().editable).toBe(false)
   })
 })

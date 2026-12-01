@@ -18,7 +18,9 @@ class PlaytodooApp extends StatelessWidget {
     return MaterialApp(
       title: 'Playtodoo',
       theme: AppTheme.light(),
-      initialRoute: AppRoutes.home,
+      initialRoute: enableDesignCatalog
+          ? AppRoutes.developerMenu
+          : AppRoutes.home,
       routes: buildAppRoutes(enableDesignCatalog: enableDesignCatalog),
     );
   }

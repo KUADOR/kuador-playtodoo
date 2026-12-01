@@ -2,6 +2,8 @@
     <!-- Nearby search (PLATODO-145): coarse and fine are requested together, as Android 12+ expects. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- The api (PLATODO-149): release builds talk to it too, not only debug and profile. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="playtodoo"
         android:name="${applicationName}"
