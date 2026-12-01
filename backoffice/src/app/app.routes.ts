@@ -134,6 +134,13 @@ export const routes: Routes = [
           ),
       },
       {
+        path: APP_PATHS.locations,
+        title: `Ubicaciones${TITLE_SUFFIX}`,
+        canActivate: [accessGuard(requiresCapability('LOCATION_CATALOG_MANAGE'))],
+        loadComponent: () =>
+          import('./features/locations/locations-page').then((m) => m.LocationsPage),
+      },
+      {
         path: APP_PATHS.forbidden,
         title: `Sin permiso${TITLE_SUFFIX}`,
         loadComponent: () =>

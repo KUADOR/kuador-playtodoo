@@ -6,6 +6,7 @@ export const APP_PATHS = {
   newPlan: 'plans/new',
   planFields: 'plans/fields',
   operatorPermissions: 'operator-permissions',
+  locations: 'locations',
   forbidden: 'forbidden',
 } as const;
 

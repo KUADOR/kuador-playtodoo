@@ -22,6 +22,11 @@ const CAPABILITY_TEXTS: Readonly<Record<string, CapabilityText>> = {
     description:
       'Ver y editar datos de complejos activos, con motivo y auditoría. Nunca de suspendidos.',
   },
+  LOCATION_CATALOG_MANAGE: {
+    label: 'Administrar ubicaciones',
+    description:
+      'Agregar, renombrar, desactivar y activar ciudades y zonas del catálogo. Nunca se eliminan.',
+  },
 };
 
 /**

@@ -6,7 +6,8 @@ export type Capability =
   | 'COMPLEX_CREATE'
   | 'SUBSCRIPTION_PAYMENT_RECORD'
   | 'SUBSCRIPTION_STATUS_CHANGE'
-  | 'TENANT_DATA_ACCESS';
+  | 'TENANT_DATA_ACCESS'
+  | 'LOCATION_CATALOG_MANAGE';
 
 /** `CurrentPlatformUser` (`GET /platform/me`): who is signed in and what they may do. */
 export interface CurrentPlatformUser {

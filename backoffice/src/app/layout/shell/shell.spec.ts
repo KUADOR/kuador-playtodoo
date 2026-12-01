@@ -66,7 +66,12 @@ describe('Shell', () => {
   it('shows every section, the name and the role to the super admin', async () => {
     const root = await renderAs(SUPER_ADMIN_USER);
 
-    expect(menuLabels(root)).toEqual(['Complejos', 'Planes', 'Permisos del operador']);
+    expect(menuLabels(root)).toEqual([
+      'Complejos',
+      'Planes',
+      'Ubicaciones',
+      'Permisos del operador',
+    ]);
     expect(root.querySelector('.shell__user')?.textContent).toContain('Sam Example');
     expect(root.querySelector('.shell__user')?.textContent).toContain('Super administrador');
   });
@@ -76,6 +81,12 @@ describe('Shell', () => {
 
     expect(menuLabels(root)).toEqual(['Complejos']);
     expect(root.querySelector('.shell__user')?.textContent).toContain('Operador');
+  });
+
+  it('shows «Ubicaciones» to an operator with the location catalog capability (D23)', async () => {
+    const root = await renderAs({ ...OPERATOR_USER, capabilities: ['LOCATION_CATALOG_MANAGE'] });
+
+    expect(menuLabels(root)).toEqual(['Complejos', 'Ubicaciones']);
   });
 
   it('marks the current section with aria-current and focuses the page heading', async () => {
@@ -94,7 +105,8 @@ describe('Shell', () => {
     await refreshed;
     await settle();
 
-    expect(menuLabels(root)).toEqual(['Complejos']);
+    // Role-only sections disappear; «Ubicaciones» stays because it follows the capability.
+    expect(menuLabels(root)).toEqual(['Complejos', 'Ubicaciones']);
   });
 
   it('skips to the content from the first link', async () => {
